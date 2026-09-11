@@ -323,6 +323,7 @@ export function GameBoard() {
               <tr>
                 <th className="py-1 font-medium">Цикл</th>
                 <th className="py-1 font-medium">Клетка</th>
+                <th className="py-1 font-medium">Действие</th>
                 <th className="py-1 font-medium">Очки</th>
                 <th className="py-1 font-medium">Всего</th>
               </tr>
