@@ -98,9 +98,9 @@ export function research(session: Session, index: number): void {
   if (known?.depth === 2) throw new MoveError("Клетка уже исследована углублённо");
 
   if (!known) {
-    const anyResearched = session.researched.size > 0;
-    if (anyResearched && !isAdjacentToAny(index, session.researched.keys())) {
-      throw new MoveError("Исследовать можно только клетку рядом с уже исследованной");
+    const anchors = [...session.researched.keys(), ...session.developed.keys()];
+    if (anchors.length > 0 && !isAdjacentToAny(index, anchors)) {
+      throw new MoveError("Исследовать можно только клетку рядом с исследованной или разработанной");
     }
   }
 
@@ -185,5 +185,11 @@ export function toPublicState(session: Session): PublicState {
     history: session.history,
     cells,
     centerIndex: 40,
+    revealed: phase === "finished" ? [...session.board] : null,
   };
+}
+
+/** Отладка: полное поле по запросу игрока (кнопка «Открыть всё»). */
+export function revealBoard(session: Session): number[] {
+  return [...session.board];
 }

@@ -47,6 +47,7 @@ export function GameBoard() {
   const [message, setMessage] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [debugBoard, setDebugBoard] = useState<number[] | null>(null);
   const loaded = useRef(false);
 
   const applyResult = useCallback(
@@ -113,10 +114,37 @@ export function GameBoard() {
   const onRestart = async () => {
     if (busy) return;
     setBusy(true);
+    setDebugBoard(null);
     const playerId = state?.playerId ?? localStorage.getItem(STORAGE_KEY);
     applyResult(await post<PublicState>("/api/game/restart", { playerId }));
     setBusy(false);
   };
+
+  const onToggleReveal = async () => {
+    if (busy) return;
+    if (debugBoard) {
+      setDebugBoard(null);
+      return;
+    }
+    setBusy(true);
+    const result = await post<PublicState & { revealed?: number[] }>("/api/game/reveal", {
+      playerId: state?.playerId ?? localStorage.getItem(STORAGE_KEY),
+    });
+    if (result.ok && result.data?.revealed) {
+      setState(result.data);
+      setDebugBoard(result.data.revealed);
+    } else {
+      setMessage(result.error ?? "Не удалось получить поле");
+    }
+    setBusy(false);
+  };
+
+  const revealedBoard = debugBoard ?? state?.revealed ?? null;
+  const developedSet = useMemo(() => {
+    const set = new Set<number>();
+    for (const c of state?.cells ?? []) if (c.kind === "developed") set.add(c.index);
+    return set;
+  }, [state]);
 
   const frame =
     phase === "development"
@@ -182,10 +210,28 @@ export function GameBoard() {
                     cell.value > 0
                       ? "bg-[var(--tile-positive)] text-[var(--tile-ink-strong)]"
                       : "bg-[var(--tile-negative)] text-[var(--tile-ink-strong)]";
+                } else if (revealedBoard) {
+                  const v = revealedBoard[i] ?? 0;
+                  label = valueLabel(v);
+                  className =
+                    v > 0
+                      ? "bg-[var(--tile-positive)] text-[var(--tile-ink-strong)] opacity-70"
+                      : "bg-[var(--tile-negative)] text-[var(--tile-ink-strong)] opacity-70";
                 } else if (cell?.kind === "researched") {
                   label = formatInterval(cell.interval);
                   className = "text-[var(--tile-ink-strong)]";
                   style = { backgroundColor: intervalColor(cell.interval.lo, cell.interval.hi) };
+                }
+
+                if (developedSet.has(i)) {
+                  const parts: string[] = [];
+                  if (r === 0 || !developedSet.has(i - GRID_SIZE)) parts.push("inset 0 3px 0 0 var(--dev-outline)");
+                  if (r === GRID_SIZE - 1 || !developedSet.has(i + GRID_SIZE))
+                    parts.push("inset 0 -3px 0 0 var(--dev-outline)");
+                  if (c === 0 || !developedSet.has(i - 1)) parts.push("inset 3px 0 0 0 var(--dev-outline)");
+                  if (c === GRID_SIZE - 1 || !developedSet.has(i + 1))
+                    parts.push("inset -3px 0 0 0 var(--dev-outline)");
+                  style = { ...style, boxShadow: parts.join(", ") };
                 }
 
                 return (
@@ -212,9 +258,13 @@ export function GameBoard() {
           type="button"
           onClick={() => void onRelease()}
           disabled={phase !== "development" || selected === null || busy}
-          className="h-16 w-full rounded-xl text-lg font-bold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground enabled:bg-sky-500 enabled:text-white enabled:shadow-lg enabled:hover:bg-sky-600"
+          className={`h-16 w-full rounded-xl text-lg font-bold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:text-muted-foreground enabled:bg-sky-500 enabled:text-white enabled:shadow-lg enabled:hover:bg-sky-600 ${
+            phase === "development"
+              ? "disabled:bg-sky-100 disabled:opacity-100"
+              : "border border-dashed border-border disabled:bg-muted/40"
+          }`}
         >
-          Релиз
+          {phase === "development" ? "Релиз" : ""}
         </button>
       </div>
 
@@ -237,6 +287,17 @@ export function GameBoard() {
             Новая игра
           </button>
         </div>
+      ) : null}
+
+      {!finished ? (
+        <button
+          type="button"
+          onClick={() => void onToggleReveal()}
+          disabled={busy}
+          className="inline-flex h-10 items-center justify-center self-start rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
+        >
+          {debugBoard ? "Скрыть поле (отладка)" : "Открыть всё (отладка)"}
+        </button>
       ) : null}
 
       <section className="rounded-xl border border-input bg-card p-3">

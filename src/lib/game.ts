@@ -12,7 +12,7 @@ export type GameConfig = {
 };
 
 export const DEFAULT_CONFIG: GameConfig = {
-  researchMoves: 2,
+  researchMoves: 3,
   developmentMoves: 1,
   gameLength: 25,
 };
@@ -65,6 +65,8 @@ export type PublicState = {
   history: HistoryEntry[];
   cells: PublicCell[];
   centerIndex: number;
+  /** Полное поле: отдаётся только после завершения игры. */
+  revealed?: number[] | null;
 };
 
 export const CENTER = CENTER_INDEX;
