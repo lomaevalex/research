@@ -383,9 +383,9 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
 
       {debugBoard ? (
         <section className="rounded-xl border border-input bg-card p-3">
-          <p className="text-sm font-semibold text-foreground">Все выданные интервалы</p>
+          <p className="text-sm font-semibold text-foreground">Распределение интервалов на поле</p>
           {debugIntervals.length > 0 ? (
-            <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs tabular-nums sm:grid-cols-3">
+            <div className="mt-2 flex flex-col gap-1 text-xs tabular-nums">
               {debugIntervals.map((item) => (
                 <p key={`${item.lo}:${item.hi}`}>
                   {formatInterval(item)} — <span className="font-semibold">{item.count}</span>
@@ -393,8 +393,9 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
               ))}
             </div>
           ) : (
-            <p className="mt-1 text-xs text-muted-foreground">Интервалы ещё не выдавались.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Интервалы недоступны.</p>
           )}
+
         </section>
       ) : null}
 
