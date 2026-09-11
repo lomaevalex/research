@@ -313,7 +313,7 @@ function Host() {
                   dataKey={p.name}
                   stroke={lineColor(players.indexOf(p))}
                   strokeWidth={2}
-                  dot={false}
+                  dot={{ r: 2 }}
                   connectNulls
                   isAnimationActive={false}
                 />
