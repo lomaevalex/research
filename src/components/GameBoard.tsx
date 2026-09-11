@@ -141,9 +141,14 @@ export function GameBoard() {
   const revealedBoard = debugBoard ?? state?.revealed ?? null;
   const developedSet = useMemo(() => {
     const set = new Set<number>();
-    for (const c of state?.cells ?? []) if (c.kind === "developed") set.add(c.index);
+    for (const c of state?.cells ?? []) if (c.kind === "developed" && !c.removed) set.add(c.index);
     return set;
   }, [state]);
+
+  const cyclesLeft = state ? state.config.gameLength - state.cycle + 1 : Infinity;
+  const cycleUrgent = !finished && cyclesLeft <= 5;
+  const selectedCell = selected === null ? undefined : cells.get(selected);
+  const selectionIsRemoval = selectedCell?.kind === "developed" && !selectedCell.removed;
 
   const frame =
     phase === "development"
@@ -161,7 +166,9 @@ export function GameBoard() {
               {finished ? "Игра завершена" : phase === "development" ? "Разработка" : "Исследование"}
             </p>
             <p className="text-xs text-muted-foreground">
-              Цикл {state?.cycle ?? 1} из {state?.config.gameLength ?? 25}
+              <span className={cycleUrgent ? "font-bold text-destructive" : ""}>
+                Цикл {state?.cycle ?? 1} из {state?.config.gameLength ?? 20}
+              </span>
               {!finished && phase === "research" ? ` · исследований осталось ${state?.researchLeft ?? 0}` : ""}
               {!finished && phase === "development" ? ` · разработок осталось ${state?.developmentLeft ?? 0}` : ""}
             </p>
