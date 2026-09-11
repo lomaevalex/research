@@ -21,8 +21,12 @@ export const NEGATIVE_PER_VALUE = 5;
 export const POSITIVE_COUNT = POSITIVE_MAX * POSITIVE_PER_VALUE; // 30
 export const NEGATIVE_COUNT = POSITIVE_MAX * NEGATIVE_PER_VALUE; // 50
 
-/** Доля попыток, в которых разрешена развилка с 3 положительными соседями. */
-const FORK_CHANCE = 0.08;
+/** Вероятность разрешить развилку (клетку с 3 положительными соседями). */
+const FORK_CHANCE = 0.18;
+/** Максимум клеток с 3 положительными соседями в фигуре. */
+export const MAX_FORKS = 5;
+/** Вероятность разрешить примыкание к двум клеткам сразу (замыкание петли). */
+const LOOP_CHANCE = 0.02;
 
 export type Board = number[];
 
@@ -128,12 +132,17 @@ function growPositiveTree(): Set<number> | null {
   addCell(pick(centerRing()));
 
   let guard = 0;
+  let forkCount = 0; // сколько клеток уже имеют 3 положительных соседа
   while (positives.size < POSITIVE_COUNT) {
     guard += 1;
     if (guard > 5000) return null;
 
-    const plain: number[] = [];
+    /** Продолжение ветки: родитель пока имеет одного соседа. */
+    const extend: number[] = [];
+    /** Новая развилка: родитель получит третьего соседа. */
     const forks: number[] = [];
+    /** Замыкание петли: клетка примыкает сразу к двум клеткам фигуры. */
+    const loops: number[] = [];
     const seen = new Set<number>();
 
     for (const cell of positives) {
@@ -142,23 +151,39 @@ function growPositiveTree(): Set<number> | null {
         seen.add(candidate);
         if (positives.has(candidate) || isCenter(candidate)) continue;
 
-        const positiveNeighbors = neighborsOf(candidate).filter((n) => positives.has(n));
-        const deg = positiveNeighbors.length;
-        if (deg < 1 || deg > 3) continue;
-        // Ни одна существующая клетка не должна получить 4 положительных соседа.
-        const wouldOverload = positiveNeighbors.some((n) => (degree.get(n) ?? 0) + 1 >= 4);
-        if (wouldOverload) continue;
+        const parents = neighborsOf(candidate).filter((n) => positives.has(n));
+        if (parents.length === 0) continue;
+        // Ни одна клетка не должна получить 4 положительных соседа.
+        if (parents.some((n) => (degree.get(n) ?? 0) + 1 >= 4)) continue;
 
-        if (deg <= 2) plain.push(candidate);
-        else forks.push(candidate);
+        if (parents.length === 1) {
+          const parentDegree = degree.get(parents[0]!) ?? 0;
+          if (parentDegree <= 1) extend.push(candidate);
+          else if (parentDegree === 2) forks.push(candidate);
+        } else if (parents.length === 2) {
+          loops.push(candidate);
+        }
       }
     }
 
-    const useFork = forks.length > 0 && (plain.length === 0 || Math.random() < FORK_CHANCE);
-    const pool = useFork ? forks : plain;
+    const canFork = forkCount < MAX_FORKS && forks.length > 0;
+    let pool: number[] = [];
+    if (loops.length > 0 && Math.random() < LOOP_CHANCE) {
+      pool = loops;
+    } else if (canFork && (extend.length === 0 || Math.random() < FORK_CHANCE)) {
+      pool = forks;
+      forkCount += 1;
+    } else if (extend.length > 0) {
+      pool = extend;
+    } else if (canFork) {
+      pool = forks;
+      forkCount += 1;
+    }
+
     if (pool.length === 0) return null;
     addCell(pick(pool));
   }
+
 
   return positives;
 }
@@ -241,6 +266,13 @@ export function validateBoard(board: Board): ValidationResult {
     );
     if (overloaded.length > 0) {
       errors.push(`Клетки с 4 положительными соседями: ${overloaded.map(cellName).join(", ")}`);
+    }
+
+    const forks = positives.filter(
+      (i) => neighborsOf(i).filter((n) => positiveSet.has(n)).length === 3,
+    );
+    if (forks.length > MAX_FORKS) {
+      errors.push(`Клеток с 3 положительными соседями: ${forks.length}, максимум ${MAX_FORKS}`);
     }
   }
 
