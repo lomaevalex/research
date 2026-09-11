@@ -1,24 +1,45 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { ResearchBoard } from "@/components/ResearchBoard";
+
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Hypothesis Research — поле продуктовых гипотез" },
+      {
+        name: "description",
+        content:
+          "Игровое поле 9 × 9 из продуктовых гипотез: генерация связного дерева удачных гипотез и отладочный режим.",
+      },
+      { property: "og:title", content: "Hypothesis Research — поле продуктовых гипотез" },
+      {
+        property: "og:description",
+        content:
+          "Игровое поле 9 × 9 из продуктовых гипотез: генерация связного дерева удачных гипотез и отладочный режим.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <main className="min-h-screen bg-background px-3 py-6 sm:px-6 sm:py-10">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
+        <header className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Hypothesis Research
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Пространство продуктовых гипотез 9 × 9. Центр E5 — точка отсчёта, вокруг него растёт
+            связное дерево удачных гипотез.
+          </p>
+        </header>
+
+        <ResearchBoard />
+      </div>
+    </main>
   );
 }

@@ -7,6 +7,12 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  // Node.js SSR-сборка для Amvera: npm run build кладёт сервер в .output/server/index.mjs.
+  // Внутри сборки Lovable пресет пинится платформой, поэтому предпросмотр не ломается.
+  nitro: {
+    preset: "node-server",
+    output: { dir: ".output", serverDir: ".output/server", publicDir: ".output/public" },
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

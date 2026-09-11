@@ -95,6 +95,17 @@
   --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
   --sidebar-border: oklch(0.929 0.013 255.508);
   --sidebar-ring: oklch(0.704 0.04 256.788);
+
+  /* Игровое поле (единый вид с MarketFit) */
+  --board-frame: oklch(0.922 0.012 255.5);
+  --tile-closed: oklch(0.845 0.012 255.5);
+  --tile-center: oklch(0.945 0.075 100);
+  --tile-positive: oklch(0.83 0.14 150);
+  --tile-positive-ink: oklch(0.5 0.14 150);
+  --tile-negative: oklch(0.83 0.11 25);
+  --tile-zero: oklch(0.93 0.008 255.5);
+  --tile-ink: oklch(0.42 0.03 260);
+  --tile-ink-strong: oklch(0.25 0.05 260);
 }
 
 .dark {
