@@ -9,7 +9,8 @@ import {
   DEFAULT_CONFIG,
   describeCell,
   isAdjacentToAny,
-  randomInterval,
+  planIntervals,
+  type CellIntervals,
   type GameConfig,
   type HistoryAction,
   type HistoryEntry,
@@ -35,8 +36,8 @@ export type Session = {
   researched: Map<number, Researched>;
   developed: Map<number, Developed>;
   history: HistoryEntry[];
-  /** Полный журнал подсказок, включая позже заменённые и удалённые интервалы. */
-  issuedIntervals: Interval[];
+  /** Интервалы всех клеток, рассчитанные сразу после генерации поля. */
+  intervals: Map<number, CellIntervals>;
 };
 
 const globalKey = "__research_game_sessions__";
@@ -50,9 +51,10 @@ function newId() {
 }
 
 export function createSession(id: string, config?: GameConfig): Session {
+  const board = generateBoard();
   return {
     id,
-    board: generateBoard(),
+    board,
     config: { ...(config ?? DEFAULT_CONFIG) },
     cycle: 1,
     researchUsed: 0,
@@ -60,11 +62,14 @@ export function createSession(id: string, config?: GameConfig): Session {
     score: 0,
     moveSeq: 0,
     researched: new Map(),
-    developed: new Map(),
+    // Стартовая клетка E5 сразу считается исследованной и разработанной:
+    // от неё всегда можно начать исследования и релизы.
+    developed: new Map([[CENTER_INDEX, { value: 0, removed: false }]]),
     history: [],
-    issuedIntervals: [],
+    intervals: planIntervals(board, CENTER_INDEX),
   };
 }
+
 
 export function getOrCreateSession(playerId?: string | null): Session {
   if (playerId) {
