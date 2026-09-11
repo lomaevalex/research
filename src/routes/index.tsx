@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { GameBoard } from "@/components/GameBoard";
 
@@ -32,11 +32,7 @@ function Index() {
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Hypothesis Research
           </h1>
-          <p className="text-sm text-muted-foreground">
-            <Link to="/debug" className="font-semibold underline">
-              Отладка поля
-            </Link>
-          </p>
+          <p className="text-sm text-muted-foreground">Версия 2</p>
         </header>
 
         <GameBoard />
