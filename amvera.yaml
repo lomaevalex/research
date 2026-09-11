@@ -5,14 +5,12 @@ meta:
     version: 22
 
 build:
-  scripts:
-    - npm ci
+  additionalCommands:
     - npm run build
+  artifacts:
+    "*": "/"
 
 run:
-  containerPort: 3000
   command: node .output/server/index.mjs
-  env:
-    NODE_ENV: production
-    HOST: 0.0.0.0
-    PORT: 3000
+  containerPort: 3000
+  persistenceMount: /data
