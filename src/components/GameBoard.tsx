@@ -23,7 +23,10 @@ function valueLabel(v: number) {
   return v > 0 ? `+${v}` : `−${Math.abs(v)}`;
 }
 
-async function post<T>(url: string, body: unknown): Promise<{ ok: boolean; data: T | null; error?: string }> {
+async function post<T>(
+  url: string,
+  body: unknown,
+): Promise<{ ok: boolean; data: T | null; error?: string; raw?: Record<string, unknown> }> {
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -36,15 +39,35 @@ async function post<T>(url: string, body: unknown): Promise<{ ok: boolean; data:
         ok: false,
         data: (json["state"] as T) ?? null,
         error: (json["error"] as string) ?? "Ход не сохранён",
+        raw: json,
       };
     }
-    return { ok: true, data: json as T };
+    return { ok: true, data: ((json["state"] as T) ?? (json as T)) || null, raw: json };
   } catch {
     return { ok: false, data: null, error: "Ход не сохранён: нет связи с сервером" };
   }
 }
 
-export function GameBoard() {
+export type MultiplayerIdentity = { code: string; token: string };
+
+export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }) {
+  const api = multiplayer
+    ? {
+        state: "/api/player/state",
+        research: "/api/player/research",
+        release: "/api/player/release",
+        reveal: "/api/player/reveal",
+      }
+    : {
+        state: "/api/game/state",
+        research: "/api/game/research",
+        release: "/api/game/release",
+        reveal: "/api/game/reveal",
+      };
+  const ident = useMemo(
+    () => (multiplayer ? { code: multiplayer.code, token: multiplayer.token } : null),
+    [multiplayer],
+  );
   const [state, setState] = useState<PublicState | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
