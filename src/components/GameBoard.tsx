@@ -250,7 +250,11 @@ export function GameBoard() {
                     aria-label={`${cellName(i)}${label ? `: ${label}` : ""}`}
                     style={style}
                     className={`flex aspect-square items-center justify-center rounded-[4px] text-[7px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md sm:text-xs ${className} ${
-                      isSelected ? "ring-2 ring-sky-500 ring-offset-1" : ""
+                      isSelected
+                        ? selectionIsRemoval
+                          ? "ring-2 ring-black ring-offset-1"
+                          : "ring-2 ring-sky-500 ring-offset-1"
+                        : ""
                     } ${cell?.kind === "researched" && cell.depth === 2 ? "outline outline-1 outline-foreground/25" : ""}`}
                   >
                     {label}
