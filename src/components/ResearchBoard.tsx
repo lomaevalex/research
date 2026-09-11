@@ -4,10 +4,8 @@ import {
   GRID_SIZE,
   boardStats,
   cellName,
-  colOf,
   generateBoard,
   isCenter,
-  rowOf,
   validateBoard,
   type Board,
 } from "@/lib/board";
