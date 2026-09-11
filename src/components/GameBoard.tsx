@@ -139,6 +139,13 @@ export function GameBoard() {
     setBusy(false);
   };
 
+  const revealedBoard = debugBoard ?? state?.revealed ?? null;
+  const developedSet = useMemo(() => {
+    const set = new Set<number>();
+    for (const c of state?.cells ?? []) if (c.kind === "developed") set.add(c.index);
+    return set;
+  }, [state]);
+
   const frame =
     phase === "development"
       ? "border-sky-400 bg-sky-50/40"
