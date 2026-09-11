@@ -210,10 +210,28 @@ export function GameBoard() {
                     cell.value > 0
                       ? "bg-[var(--tile-positive)] text-[var(--tile-ink-strong)]"
                       : "bg-[var(--tile-negative)] text-[var(--tile-ink-strong)]";
+                } else if (revealedBoard) {
+                  const v = revealedBoard[i] ?? 0;
+                  label = valueLabel(v);
+                  className =
+                    v > 0
+                      ? "bg-[var(--tile-positive)] text-[var(--tile-ink-strong)] opacity-70"
+                      : "bg-[var(--tile-negative)] text-[var(--tile-ink-strong)] opacity-70";
                 } else if (cell?.kind === "researched") {
                   label = formatInterval(cell.interval);
                   className = "text-[var(--tile-ink-strong)]";
                   style = { backgroundColor: intervalColor(cell.interval.lo, cell.interval.hi) };
+                }
+
+                if (developedSet.has(i)) {
+                  const parts: string[] = [];
+                  if (r === 0 || !developedSet.has(i - GRID_SIZE)) parts.push("inset 0 3px 0 0 var(--dev-outline)");
+                  if (r === GRID_SIZE - 1 || !developedSet.has(i + GRID_SIZE))
+                    parts.push("inset 0 -3px 0 0 var(--dev-outline)");
+                  if (c === 0 || !developedSet.has(i - 1)) parts.push("inset 3px 0 0 0 var(--dev-outline)");
+                  if (c === GRID_SIZE - 1 || !developedSet.has(i + 1))
+                    parts.push("inset -3px 0 0 0 var(--dev-outline)");
+                  style = { ...style, boxShadow: parts.join(", ") };
                 }
 
                 return (
