@@ -289,6 +289,17 @@ export function GameBoard() {
         </div>
       ) : null}
 
+      {!finished ? (
+        <button
+          type="button"
+          onClick={() => void onToggleReveal()}
+          disabled={busy}
+          className="inline-flex h-10 items-center justify-center self-start rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
+        >
+          {debugBoard ? "Скрыть поле (отладка)" : "Открыть всё (отладка)"}
+        </button>
+      ) : null}
+
       <section className="rounded-xl border border-input bg-card p-3">
         <p className="mb-2 text-sm font-semibold text-foreground">История</p>
         {state && state.history.length > 0 ? (
