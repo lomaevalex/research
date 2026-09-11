@@ -33,7 +33,6 @@ function Index() {
             Hypothesis Research
           </h1>
           <p className="text-sm text-muted-foreground">
-            Исследуйте пространство гипотез вокруг центра E5 и релизьте лучшие из них.{" "}
             <Link to="/debug" className="font-semibold underline">
               Отладка поля
             </Link>

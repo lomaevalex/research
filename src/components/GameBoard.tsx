@@ -8,11 +8,13 @@ const STORAGE_KEY = "research_player_id";
 type CellView = Map<number, PublicCell>;
 
 function intervalColor(lo: number, hi: number) {
+  // Околонулевые интервалы (могут быть и плюсом, и минусом) — оттенки жёлтого.
+  const straddlesZero = lo <= 0 && hi >= 0;
   const mid = (lo + hi) / 2;
   const t = Math.min(1, Math.abs(mid) / 10);
   const lightness = 0.95 - 0.12 * t;
-  const chroma = 0.02 + 0.1 * t;
-  const hue = mid >= 0 ? 150 : 25;
+  const chroma = 0.03 + 0.09 * t;
+  const hue = straddlesZero ? 95 : mid >= 0 ? 150 : 25;
   return `oklch(${lightness.toFixed(3)} ${chroma.toFixed(3)} ${hue})`;
 }
 
@@ -124,6 +126,7 @@ export function GameBoard() {
     if (busy) return;
     if (debugBoard) {
       setDebugBoard(null);
+      setState((prev) => (prev ? { ...prev, revealed: null } : prev));
       return;
     }
     setBusy(true);
@@ -131,8 +134,9 @@ export function GameBoard() {
       playerId: state?.playerId ?? localStorage.getItem(STORAGE_KEY),
     });
     if (result.ok && result.data?.revealed) {
-      setState(result.data);
-      setDebugBoard(result.data.revealed);
+      const { revealed, ...rest } = result.data;
+      setState({ ...rest, revealed: null });
+      setDebugBoard(revealed);
     } else {
       setMessage(result.error ?? "Не удалось получить поле");
     }

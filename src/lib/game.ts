@@ -83,12 +83,13 @@ export function describeCell(index: number) {
 
 /**
  * Случайный интервал ширины `width`, содержащий `value` и лежащий в −10…10.
- * Положение интервала равномерно по всем допустимым позициям, чтобы знак
- * значения нельзя было угадать по интервалу.
+ * Позиция выбирается равномерно по ВСЕМУ допустимому диапазону, а затем при
+ * необходимости минимально сдвигается, чтобы накрыть значение. Благодаря этому
+ * по интервалу почти нельзя угадать знак значения.
  */
 export function randomInterval(value: number, width: number, within?: Interval): Interval {
-  let loMin = Math.max(-10, value - width + 1);
-  let loMax = Math.min(value, 10 - width + 1);
+  let loMin = -10;
+  let loMax = 10 - width + 1;
 
   if (within) {
     const clampedMin = Math.max(loMin, within.lo);
@@ -99,8 +100,11 @@ export function randomInterval(value: number, width: number, within?: Interval):
     }
   }
 
-  if (loMax < loMin) loMax = loMin;
-  const lo = loMin + Math.floor(Math.random() * (loMax - loMin + 1));
+  let lo = loMin + Math.floor(Math.random() * (loMax - loMin + 1));
+  // Минимальный сдвиг, чтобы интервал содержал значение.
+  if (lo > value) lo = value;
+  else if (lo + width - 1 < value) lo = value - width + 1;
+  lo = Math.max(-10, Math.min(lo, 10 - width + 1));
   return { lo, hi: lo + width - 1 };
 }
 
