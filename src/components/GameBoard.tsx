@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { GRID_SIZE, cellName, isCenter } from "@/lib/board";
-import { formatInterval, type PublicCell, type PublicState } from "@/lib/game";
+import { ACTION_LABEL, formatInterval, type PublicCell, type PublicState } from "@/lib/game";
 
 const STORAGE_KEY = "research_player_id";
 
@@ -83,11 +83,6 @@ export function GameBoard() {
   const onCellClick = async (index: number) => {
     if (!state || busy || finished || isCenter(index)) return;
     if (phase === "development") {
-      const cell = cells.get(index);
-      if (cell?.kind === "developed") {
-        setMessage("Эта клетка уже разработана");
-        return;
-      }
       setSelected(index);
       setMessage(null);
       return;
