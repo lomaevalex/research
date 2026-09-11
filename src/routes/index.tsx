@@ -28,7 +28,9 @@ function Index() {
       <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
         <header className="space-y-1">
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Hypothesis Research</h1>
-          <p className="text-sm text-muted-foreground">Версия 4.1</p>
+          <p className="text-sm text-muted-foreground">
+            Исследуйте поле гипотез, релизьте лучшие и набирайте очки
+          </p>
         </header>
 
         <Link

@@ -25,7 +25,6 @@ import { Route as ApiHostStateRouteImport } from './routes/api/host/state'
 import { Route as ApiPlayerJoinRouteImport } from './routes/api/player/join'
 import { Route as ApiPlayerReleaseRouteImport } from './routes/api/player/release'
 import { Route as ApiPlayerResearchRouteImport } from './routes/api/player/research'
-import { Route as ApiPlayerRevealRouteImport } from './routes/api/player/reveal'
 import { Route as ApiPlayerStateRouteImport } from './routes/api/player/state'
 
 const IndexRoute = IndexRouteImport.update({
@@ -108,11 +107,6 @@ const ApiPlayerResearchRoute = ApiPlayerResearchRouteImport.update({
   path: '/api/player/research',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPlayerRevealRoute = ApiPlayerRevealRouteImport.update({
-  id: '/api/player/reveal',
-  path: '/api/player/reveal',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPlayerStateRoute = ApiPlayerStateRouteImport.update({
   id: '/api/player/state',
   path: '/api/player/state',
@@ -136,7 +130,6 @@ export interface FileRoutesByFullPath {
   '/api/player/join': typeof ApiPlayerJoinRoute
   '/api/player/release': typeof ApiPlayerReleaseRoute
   '/api/player/research': typeof ApiPlayerResearchRoute
-  '/api/player/reveal': typeof ApiPlayerRevealRoute
   '/api/player/state': typeof ApiPlayerStateRoute
 }
 export interface FileRoutesByTo {
@@ -156,7 +149,6 @@ export interface FileRoutesByTo {
   '/api/player/join': typeof ApiPlayerJoinRoute
   '/api/player/release': typeof ApiPlayerReleaseRoute
   '/api/player/research': typeof ApiPlayerResearchRoute
-  '/api/player/reveal': typeof ApiPlayerRevealRoute
   '/api/player/state': typeof ApiPlayerStateRoute
 }
 export interface FileRoutesById {
@@ -177,7 +169,6 @@ export interface FileRoutesById {
   '/api/player/join': typeof ApiPlayerJoinRoute
   '/api/player/release': typeof ApiPlayerReleaseRoute
   '/api/player/research': typeof ApiPlayerResearchRoute
-  '/api/player/reveal': typeof ApiPlayerRevealRoute
   '/api/player/state': typeof ApiPlayerStateRoute
 }
 export interface FileRouteTypes {
@@ -199,7 +190,6 @@ export interface FileRouteTypes {
     | '/api/player/join'
     | '/api/player/release'
     | '/api/player/research'
-    | '/api/player/reveal'
     | '/api/player/state'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -219,7 +209,6 @@ export interface FileRouteTypes {
     | '/api/player/join'
     | '/api/player/release'
     | '/api/player/research'
-    | '/api/player/reveal'
     | '/api/player/state'
   id:
     | '__root__'
@@ -239,7 +228,6 @@ export interface FileRouteTypes {
     | '/api/player/join'
     | '/api/player/release'
     | '/api/player/research'
-    | '/api/player/reveal'
     | '/api/player/state'
   fileRoutesById: FileRoutesById
 }
@@ -260,7 +248,6 @@ export interface RootRouteChildren {
   ApiPlayerJoinRoute: typeof ApiPlayerJoinRoute
   ApiPlayerReleaseRoute: typeof ApiPlayerReleaseRoute
   ApiPlayerResearchRoute: typeof ApiPlayerResearchRoute
-  ApiPlayerRevealRoute: typeof ApiPlayerRevealRoute
   ApiPlayerStateRoute: typeof ApiPlayerStateRoute
 }
 
@@ -378,13 +365,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPlayerResearchRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/player/reveal': {
-      id: '/api/player/reveal'
-      path: '/api/player/reveal'
-      fullPath: '/api/player/reveal'
-      preLoaderRoute: typeof ApiPlayerRevealRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/player/state': {
       id: '/api/player/state'
       path: '/api/player/state'
@@ -412,7 +392,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPlayerJoinRoute: ApiPlayerJoinRoute,
   ApiPlayerReleaseRoute: ApiPlayerReleaseRoute,
   ApiPlayerResearchRoute: ApiPlayerResearchRoute,
-  ApiPlayerRevealRoute: ApiPlayerRevealRoute,
   ApiPlayerStateRoute: ApiPlayerStateRoute,
 }
 export const routeTree = rootRouteImport

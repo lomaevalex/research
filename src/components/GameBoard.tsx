@@ -360,16 +360,17 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
         </div>
       ) : null}
 
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => void onToggleReveal()}
-          disabled={busy}
-          className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
-        >
-          {debugBoard ? "Скрыть поле (отладка)" : "Открыть всё (отладка)"}
-        </button>
-        {!finished && !ident ? (
+      {!ident ? (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => void onToggleReveal()}
+            disabled={busy}
+            className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
+          >
+            {debugBoard ? "Скрыть поле (отладка)" : "Открыть всё (отладка)"}
+          </button>
+          {!finished ? (
             <button
               type="button"
               onClick={() => void onRestart()}
@@ -378,8 +379,9 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
             >
               Новая игра
             </button>
-        ) : null}
-      </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {debugBoard ? (
         <section className="rounded-xl border border-input bg-card p-3">
