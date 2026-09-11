@@ -109,32 +109,23 @@ export function research(session: Session, index: number): void {
   if (known?.depth === 2) throw new MoveError("Клетка уже исследована углублённо");
 
   if (!known) {
-    const anchors = [...session.researched.keys(), ...session.developed.keys()];
-    const effectiveAnchors = anchors.length > 0 ? anchors : [CENTER_INDEX];
-    if (!isAdjacentToAny(index, effectiveAnchors)) {
+    const anchors = [...session.researched.keys(), ...session.developed.keys(), CENTER_INDEX];
+    if (!isAdjacentToAny(index, anchors)) {
       throw new MoveError("Исследовать можно только клетку рядом с исследованной или разработанной");
     }
   }
 
-  const value = session.board[index]!;
-  let interval: Interval;
-  if (!known) {
-    interval = randomInterval(value, 10);
-    session.researched.set(index, { depth: 1, interval });
-  } else {
-    interval = randomInterval(value, 5, known.interval);
-    session.researched.set(index, {
-      depth: 2,
-      interval,
-    });
-  }
-  // Поддерживает уже живущие в памяти сессии после горячего обновления сервера.
-  (session.issuedIntervals ??= []).push({ ...interval });
+  const planned = session.intervals?.get(index);
+  const interval: Interval = known
+    ? { ...(planned?.narrow ?? known.interval) }
+    : { ...(planned?.wide ?? { lo: -10, hi: -1 }) };
+  session.researched.set(index, { depth: known ? 2 : 1, interval });
 
   session.researchUsed += 1;
   session.moveSeq += 1;
   advance(session);
 }
+
 
 /**
  * Разработческий ход. Тип действия определяет сервер по состоянию клетки:
