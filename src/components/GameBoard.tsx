@@ -296,7 +296,7 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
                     onClick={() => void onCellClick(i)}
                     aria-label={`${cellName(i)}${label ? `: ${label}` : ""}`}
                     style={style}
-                    className={`flex aspect-square items-center justify-center rounded-[4px] text-[10px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md sm:text-xs ${className} ${
+                    className={`flex aspect-square items-center justify-center rounded-[4px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md ${fontClass} ${className} ${
                       isSelected
                         ? selectionIsRemoval
                           ? "outline outline-[3px] -outline-offset-2 outline-black"
