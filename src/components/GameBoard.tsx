@@ -23,7 +23,10 @@ function valueLabel(v: number) {
   return v > 0 ? `+${v}` : `−${Math.abs(v)}`;
 }
 
-async function post<T>(url: string, body: unknown): Promise<{ ok: boolean; data: T | null; error?: string }> {
+async function post<T>(
+  url: string,
+  body: unknown,
+): Promise<{ ok: boolean; data: T | null; error?: string; raw?: Record<string, unknown> }> {
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -36,15 +39,35 @@ async function post<T>(url: string, body: unknown): Promise<{ ok: boolean; data:
         ok: false,
         data: (json["state"] as T) ?? null,
         error: (json["error"] as string) ?? "Ход не сохранён",
+        raw: json,
       };
     }
-    return { ok: true, data: json as T };
+    return { ok: true, data: ((json["state"] as T) ?? (json as T)) || null, raw: json };
   } catch {
     return { ok: false, data: null, error: "Ход не сохранён: нет связи с сервером" };
   }
 }
 
-export function GameBoard() {
+export type MultiplayerIdentity = { code: string; token: string };
+
+export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }) {
+  const api = multiplayer
+    ? {
+        state: "/api/player/state",
+        research: "/api/player/research",
+        release: "/api/player/release",
+        reveal: "/api/player/reveal",
+      }
+    : {
+        state: "/api/game/state",
+        research: "/api/game/research",
+        release: "/api/game/release",
+        reveal: "/api/game/reveal",
+      };
+  const ident = useMemo(
+    () => (multiplayer ? { code: multiplayer.code, token: multiplayer.token } : null),
+    [multiplayer],
+  );
   const [state, setState] = useState<PublicState | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -56,20 +79,20 @@ export function GameBoard() {
     (result: { ok: boolean; data: PublicState | null; error?: string }) => {
       if (result.data) {
         setState(result.data);
-        localStorage.setItem(STORAGE_KEY, result.data.playerId);
+        if (!ident) localStorage.setItem(STORAGE_KEY, result.data.playerId);
       }
       setMessage(result.ok ? null : (result.error ?? "Ход не сохранён"));
       if (result.ok) setSelected(null);
     },
-    [],
+    [ident],
   );
 
   useEffect(() => {
     if (loaded.current) return;
     loaded.current = true;
-    const playerId = localStorage.getItem(STORAGE_KEY);
-    void post<PublicState>("/api/game/state", { playerId }).then(applyResult);
-  }, [applyResult]);
+    const body = ident ?? { playerId: localStorage.getItem(STORAGE_KEY) };
+    void post<PublicState>(api.state, body).then(applyResult);
+  }, [applyResult, api.state, ident]);
 
   const cells: CellView = useMemo(() => {
     const map: CellView = new Map();
@@ -88,8 +111,8 @@ export function GameBoard() {
       return;
     }
     setBusy(true);
-    const result = await post<PublicState>("/api/game/research", {
-      playerId: state.playerId,
+    const result = await post<PublicState>(api.research, {
+      ...(ident ?? { playerId: state.playerId }),
       index,
     });
     applyResult(result);
@@ -99,8 +122,8 @@ export function GameBoard() {
   const onRelease = async () => {
     if (!state || selected === null || busy || phase !== "development") return;
     setBusy(true);
-    const result = await post<PublicState>("/api/game/release", {
-      playerId: state.playerId,
+    const result = await post<PublicState>(api.release, {
+      ...(ident ?? { playerId: state.playerId }),
       index: selected,
       moveSeq: state.moveSeq,
     });
@@ -109,7 +132,7 @@ export function GameBoard() {
   };
 
   const onRestart = async () => {
-    if (busy) return;
+    if (busy || ident) return;
     setBusy(true);
     setDebugBoard(null);
     const playerId = state?.playerId ?? localStorage.getItem(STORAGE_KEY);
@@ -125,12 +148,13 @@ export function GameBoard() {
       return;
     }
     setBusy(true);
-    const result = await post<PublicState & { revealed?: number[] }>("/api/game/reveal", {
-      playerId: state?.playerId ?? localStorage.getItem(STORAGE_KEY),
-    });
-    if (result.ok && result.data?.revealed) {
-      const { revealed, ...rest } = result.data;
-      setState({ ...rest, revealed: null });
+    const result = await post<PublicState>(
+      api.reveal,
+      ident ?? { playerId: state?.playerId ?? localStorage.getItem(STORAGE_KEY) },
+    );
+    const revealed = (result.raw?.["revealed"] ?? null) as number[] | null;
+    if (result.ok && revealed) {
+      if (result.data) setState({ ...result.data, revealed: null });
       setDebugBoard(revealed);
     } else {
       setMessage(result.error ?? "Не удалось получить поле");
@@ -298,13 +322,15 @@ export function GameBoard() {
           <p className="text-base font-bold text-foreground">
             Игра окончена. Итоговый счёт: {state?.score ?? 0}
           </p>
-          <button
-            type="button"
-            onClick={() => void onRestart()}
-            className="mt-3 inline-flex h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
-          >
-            Новая игра
-          </button>
+          {!ident ? (
+            <button
+              type="button"
+              onClick={() => void onRestart()}
+              className="mt-3 inline-flex h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
+            >
+              Новая игра
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -318,14 +344,16 @@ export function GameBoard() {
           >
             {debugBoard ? "Скрыть поле (отладка)" : "Открыть всё (отладка)"}
           </button>
-          <button
-            type="button"
-            onClick={() => void onRestart()}
-            disabled={busy}
-            className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
-          >
-            Новая игра
-          </button>
+          {!ident ? (
+            <button
+              type="button"
+              onClick={() => void onRestart()}
+              disabled={busy}
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
+            >
+              Новая игра
+            </button>
+          ) : null}
         </div>
       ) : null}
 

@@ -1,0 +1,33 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+import { revealBoard, toPublicState } from "@/lib/game-store";
+import { HostError, requirePlayer } from "@/lib/multiplayer-store";
+
+/** Отладка версии 4: игрок может посмотреть своё поле целиком. */
+export const Route = createFileRoute("/api/player/reveal")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const body = (await request.json().catch(() => ({}))) as { code?: string; token?: string };
+        try {
+          const { session, player } = requirePlayer(body.code, body.token);
+          if (!session.started) throw new HostError("Игра ещё не началась");
+          return Response.json(
+            {
+              started: true,
+              displayName: player.displayName,
+              state: toPublicState(player.game),
+              revealed: revealBoard(player.game),
+            },
+            { headers: { "cache-control": "no-store" } },
+          );
+        } catch (error) {
+          if (error instanceof HostError) {
+            return Response.json({ error: error.message }, { status: 400 });
+          }
+          throw error;
+        }
+      },
+    },
+  },
+});

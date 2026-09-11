@@ -1,0 +1,42 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+import { MoveError, research, toPublicState } from "@/lib/game-store";
+import { HostError, requirePlayer } from "@/lib/multiplayer-store";
+
+export const Route = createFileRoute("/api/player/research")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const body = (await request.json().catch(() => ({}))) as {
+          code?: string;
+          token?: string;
+          index?: number;
+        };
+        try {
+          const { session, player } = requirePlayer(body.code, body.token);
+          if (!session.started) throw new HostError("Игра ещё не началась");
+          try {
+            research(player.game, Number(body.index));
+          } catch (error) {
+            if (error instanceof MoveError) {
+              return Response.json(
+                { error: error.message, state: toPublicState(player.game) },
+                { status: 400, headers: { "cache-control": "no-store" } },
+              );
+            }
+            throw error;
+          }
+          return Response.json(
+            { started: true, displayName: player.displayName, state: toPublicState(player.game) },
+            { headers: { "cache-control": "no-store" } },
+          );
+        } catch (error) {
+          if (error instanceof HostError) {
+            return Response.json({ error: error.message }, { status: 400 });
+          }
+          throw error;
+        }
+      },
+    },
+  },
+});

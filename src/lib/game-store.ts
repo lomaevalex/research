@@ -23,7 +23,7 @@ type Researched = { depth: 1 | 2; interval: Interval };
 
 type Developed = { value: number; removed: boolean };
 
-type Session = {
+export type Session = {
   id: string;
   board: Board;
   config: GameConfig;
@@ -47,11 +47,11 @@ function newId() {
   return `p_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
 }
 
-function createSession(id: string): Session {
+export function createSession(id: string, config?: GameConfig): Session {
   return {
     id,
     board: generateBoard(),
-    config: { ...DEFAULT_CONFIG },
+    config: { ...(config ?? DEFAULT_CONFIG) },
     cycle: 1,
     researchUsed: 0,
     developmentUsed: 0,
