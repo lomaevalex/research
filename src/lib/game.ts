@@ -14,7 +14,7 @@ export type GameConfig = {
 export const DEFAULT_CONFIG: GameConfig = {
   researchMoves: 3,
   developmentMoves: 1,
-  gameLength: 25,
+  gameLength: 20,
 };
 
 /** Проверка параметров игры (пригодится в будущей админке). */
@@ -81,7 +81,11 @@ export function describeCell(index: number) {
   return cellName(index);
 }
 
-/** Случайный интервал ширины `width`, содержащий `value` и лежащий в −10…10. */
+/**
+ * Случайный интервал ширины `width`, содержащий `value` и лежащий в −10…10.
+ * Положение интервала равномерно по всем допустимым позициям, чтобы знак
+ * значения нельзя было угадать по интервалу.
+ */
 export function randomInterval(value: number, width: number, within?: Interval): Interval {
   let loMin = Math.max(-10, value - width + 1);
   let loMax = Math.min(value, 10 - width + 1);
