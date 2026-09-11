@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { GRID_SIZE, cellName, isCenter } from "@/lib/board";
 import { formatInterval, type PublicCell, type PublicState } from "@/lib/game";
@@ -171,7 +171,7 @@ export function GameBoard() {
 
                 let label = "";
                 let className = "bg-[var(--tile-closed)] text-[var(--tile-ink-strong)]";
-                let style: React.CSSProperties | undefined;
+                let style: CSSProperties | undefined;
 
                 if (center) {
                   label = "0";
