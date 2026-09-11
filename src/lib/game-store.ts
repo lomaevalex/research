@@ -11,6 +11,7 @@ import {
   isAdjacentToAny,
   randomInterval,
   type GameConfig,
+  type HistoryAction,
   type HistoryEntry,
   type Interval,
   type Phase,
@@ -19,6 +20,8 @@ import {
 } from "./game";
 
 type Researched = { depth: 1 | 2; interval: Interval };
+
+type Developed = { value: number; removed: boolean };
 
 type Session = {
   id: string;
@@ -30,7 +33,7 @@ type Session = {
   score: number;
   moveSeq: number;
   researched: Map<number, Researched>;
-  developed: Map<number, number>;
+  developed: Map<number, Developed>;
   history: HistoryEntry[];
 };
 
