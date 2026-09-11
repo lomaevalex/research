@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { MoveError, release, toPublicState } from "@/lib/game-store";
-import { HostError, requirePlayer } from "@/lib/multiplayer-store";
+import { HostError, playerRanking, requirePlayer } from "@/lib/multiplayer-store";
 
 /** Подтверждение разработческого хода: разработка, удаление или повторная разработка. */
 export const Route = createFileRoute("/api/player/release")({
@@ -22,14 +22,21 @@ export const Route = createFileRoute("/api/player/release")({
           } catch (error) {
             if (error instanceof MoveError) {
               return Response.json(
-                { error: error.message, state: toPublicState(player.game) },
+                {
+                  error: error.message,
+                  state: { ...toPublicState(player.game), ...playerRanking(session, player) },
+                },
                 { status: 400, headers: { "cache-control": "no-store" } },
               );
             }
             throw error;
           }
           return Response.json(
-            { started: true, displayName: player.displayName, state: toPublicState(player.game) },
+            {
+              started: true,
+              displayName: player.displayName,
+              state: { ...toPublicState(player.game), ...playerRanking(session, player) },
+            },
             { headers: { "cache-control": "no-store" } },
           );
         } catch (error) {

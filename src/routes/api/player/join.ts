@@ -1,7 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { toPublicState } from "@/lib/game-store";
-import { HostError, getHostSession, joinSession, requirePlayer } from "@/lib/multiplayer-store";
+import {
+  HostError,
+  getHostSession,
+  joinSession,
+  playerRanking,
+  requirePlayer,
+} from "@/lib/multiplayer-store";
 
 export const Route = createFileRoute("/api/player/join")({
   server: {
@@ -22,7 +28,9 @@ export const Route = createFileRoute("/api/player/join")({
                 displayName: player.displayName,
                 started: session.started,
                 config: session.config,
-                state: session.started ? toPublicState(player.game) : null,
+                state: session.started
+                  ? { ...toPublicState(player.game), ...playerRanking(session, player) }
+                  : null,
               },
               { headers: { "cache-control": "no-store" } },
             );
@@ -38,7 +46,9 @@ export const Route = createFileRoute("/api/player/join")({
               displayName: player.displayName,
               started: session.started,
               config: session.config,
-              state: session.started ? toPublicState(player.game) : null,
+              state: session.started
+                ? { ...toPublicState(player.game), ...playerRanking(session, player) }
+                : null,
             },
             { headers: { "cache-control": "no-store" } },
           );

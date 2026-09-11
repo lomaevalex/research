@@ -4,7 +4,7 @@
  * Данные пропадают при перезапуске процесса — на этом этапе это допустимо.
  */
 
-import { generateBoard, isCenter, type Board } from "./board";
+import { CENTER_INDEX, generateBoard, isCenter, type Board } from "./board";
 import {
   DEFAULT_CONFIG,
   describeCell,
@@ -35,6 +35,8 @@ export type Session = {
   researched: Map<number, Researched>;
   developed: Map<number, Developed>;
   history: HistoryEntry[];
+  /** Полный журнал подсказок, включая позже заменённые и удалённые интервалы. */
+  issuedIntervals: Interval[];
 };
 
 const globalKey = "__research_game_sessions__";
@@ -60,6 +62,7 @@ export function createSession(id: string, config?: GameConfig): Session {
     researched: new Map(),
     developed: new Map(),
     history: [],
+    issuedIntervals: [],
   };
 }
 
@@ -102,20 +105,25 @@ export function research(session: Session, index: number): void {
 
   if (!known) {
     const anchors = [...session.researched.keys(), ...session.developed.keys()];
-    if (anchors.length > 0 && !isAdjacentToAny(index, anchors)) {
+    const effectiveAnchors = anchors.length > 0 ? anchors : [CENTER_INDEX];
+    if (!isAdjacentToAny(index, effectiveAnchors)) {
       throw new MoveError("Исследовать можно только клетку рядом с исследованной или разработанной");
     }
   }
 
   const value = session.board[index]!;
+  let interval: Interval;
   if (!known) {
-    session.researched.set(index, { depth: 1, interval: randomInterval(value, 10) });
+    interval = randomInterval(value, 10);
+    session.researched.set(index, { depth: 1, interval });
   } else {
+    interval = randomInterval(value, 5, known.interval);
     session.researched.set(index, {
       depth: 2,
-      interval: randomInterval(value, 5, known.interval),
+      interval,
     });
   }
+  session.issuedIntervals.push({ ...interval });
 
   session.researchUsed += 1;
   session.moveSeq += 1;
@@ -148,6 +156,9 @@ export function release(session: Session, index: number, expectedMoveSeq: number
       const needResearched = session.config.researchMoves > 0;
       if (needResearched && !session.researched.has(index)) {
         throw new MoveError("Первая разработка возможна только на исследованной клетке");
+      }
+      if (!needResearched && !isAdjacentToAny(index, [CENTER_INDEX])) {
+        throw new MoveError("Первая разработка должна примыкать к центральной клетке");
       }
     } else if (!isAdjacentToAny(index, session.developed.keys())) {
       throw new MoveError("Разработка должна примыкать к уже разработанной клетке");
@@ -219,4 +230,18 @@ export function toPublicState(session: Session): PublicState {
 /** Отладка: полное поле по запросу игрока (кнопка «Открыть всё»). */
 export function revealBoard(session: Session): number[] {
   return [...session.board];
+}
+
+export type IntervalStat = Interval & { count: number };
+
+/** Частоты всех когда-либо выданных интервалов этой партии. */
+export function intervalStats(session: Session): IntervalStat[] {
+  const counts = new Map<string, IntervalStat>();
+  for (const interval of session.issuedIntervals) {
+    const key = `${interval.lo}:${interval.hi}`;
+    const current = counts.get(key);
+    if (current) current.count += 1;
+    else counts.set(key, { ...interval, count: 1 });
+  }
+  return [...counts.values()].sort((a, b) => a.lo - b.lo || a.hi - b.hi);
 }
