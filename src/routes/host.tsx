@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CartesianGrid,
@@ -69,6 +69,7 @@ function lineColor(i: number) {
 }
 
 function Host() {
+  const navigate = useNavigate();
   const [code, setCode] = useState<string | null>(null);
   const [hostToken, setHostToken] = useState<string | null>(null);
   const [view, setView] = useState<HostView | null>(null);
@@ -82,14 +83,27 @@ function Host() {
     if (restored.current) return;
     restored.current = true;
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return;
-    try {
-      const parsed = JSON.parse(saved) as { code: string; hostToken: string };
-      setCode(parsed.code);
-      setHostToken(parsed.hostToken);
-    } catch {
-      localStorage.removeItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved) as { code: string; hostToken: string };
+        setCode(parsed.code);
+        setHostToken(parsed.hostToken);
+        return;
+      } catch {
+        localStorage.removeItem(STORAGE_KEY);
+      }
     }
+    setBusy(true);
+    void post<HostView>("/api/host/create", {}).then((res) => {
+      if (res.error || !res.hostToken) setError(res.error ?? "Не удалось создать игру");
+      else {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ code: res.code, hostToken: res.hostToken }));
+        setCode(res.code);
+        setHostToken(res.hostToken);
+        setView(res);
+      }
+      setBusy(false);
+    });
   }, []);
 
   // Опрос состояния сессии раз в 1500 мс.
@@ -125,21 +139,6 @@ function Host() {
     };
   }, [code, hostToken]);
 
-  const onCreate = useCallback(async () => {
-    setBusy(true);
-    setError(null);
-    const res = await post<HostView>("/api/host/create", form);
-    if (res.error || !res.hostToken) {
-      setError(res.error ?? "Не удалось создать игру");
-    } else {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ code: res.code, hostToken: res.hostToken }));
-      setCode(res.code);
-      setHostToken(res.hostToken);
-      setView(res);
-    }
-    setBusy(false);
-  }, [form]);
-
   const onSaveConfig = useCallback(
     async (next: typeof form) => {
       setForm(next);
@@ -168,9 +167,7 @@ function Host() {
 
   const onNewSession = () => {
     localStorage.removeItem(STORAGE_KEY);
-    setCode(null);
-    setHostToken(null);
-    setView(null);
+    void navigate({ to: "/" });
   };
 
   const joinUrl = useMemo(() => {
@@ -193,20 +190,9 @@ function Host() {
   if (!code || !hostToken) {
     return (
       <main className="min-h-screen bg-background px-4 py-10">
-        <div className="mx-auto flex w-full max-w-lg flex-col gap-5">
+        <div className="mx-auto flex w-full max-w-lg flex-col gap-3">
           <h1 className="text-3xl font-bold tracking-tight text-foreground">Экран ведущего</h1>
-          <p className="text-sm text-muted-foreground">
-            Настройте параметры и создайте игровую сессию. Игроки войдут по QR-коду.
-          </p>
-          <ConfigForm value={form} onChange={setForm} />
-          <button
-            type="button"
-            onClick={() => void onCreate()}
-            disabled={busy}
-            className="h-12 w-full rounded-lg bg-primary text-base font-bold text-primary-foreground disabled:opacity-50"
-          >
-            Создать игру
-          </button>
+          <p className="text-sm text-muted-foreground">Создаём игровую сессию…</p>
           {error ? <p className="text-sm font-semibold text-destructive">{error}</p> : null}
         </div>
       </main>
