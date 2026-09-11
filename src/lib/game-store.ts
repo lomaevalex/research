@@ -224,14 +224,19 @@ export function revealBoard(session: Session): number[] {
 
 export type IntervalStat = Interval & { count: number };
 
-/** Частоты всех когда-либо выданных интервалов этой партии. */
+/**
+ * Распределение широких интервалов по всем клеткам поля.
+ * Считается по заранее рассчитанной раскладке, поэтому доступно с первого хода.
+ * Порядок — от (1:10) вниз до (−10:−1).
+ */
 export function intervalStats(session: Session): IntervalStat[] {
   const counts = new Map<string, IntervalStat>();
-  for (const interval of session.issuedIntervals ?? []) {
-    const key = `${interval.lo}:${interval.hi}`;
+  for (const { wide } of session.intervals?.values() ?? []) {
+    const key = `${wide.lo}:${wide.hi}`;
     const current = counts.get(key);
     if (current) current.count += 1;
-    else counts.set(key, { ...interval, count: 1 });
+    else counts.set(key, { ...wide, count: 1 });
   }
-  return [...counts.values()].sort((a, b) => a.lo - b.lo || a.hi - b.hi);
+  return [...counts.values()].sort((a, b) => b.lo - a.lo || b.hi - a.hi);
 }
+
