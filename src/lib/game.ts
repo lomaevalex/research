@@ -42,12 +42,21 @@ export type Interval = { lo: number; hi: number };
 /** Публичное представление клетки: скрытых значений здесь нет. */
 export type PublicCell =
   | { index: number; kind: "researched"; depth: 1 | 2; interval: Interval }
-  | { index: number; kind: "developed"; value: number };
+  | { index: number; kind: "developed"; value: number; removed: boolean };
+
+export type HistoryAction = "develop" | "remove" | "redevelop";
+
+export const ACTION_LABEL: Record<HistoryAction, string> = {
+  develop: "Разработка",
+  remove: "Удаление",
+  redevelop: "Повторная разработка",
+};
 
 export type HistoryEntry = {
   cycle: number;
   index: number;
   cell: string;
+  action: HistoryAction;
   points: number;
   total: number;
 };

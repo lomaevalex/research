@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { GRID_SIZE, cellName, isCenter } from "@/lib/board";
-import { formatInterval, type PublicCell, type PublicState } from "@/lib/game";
+import { ACTION_LABEL, formatInterval, type PublicCell, type PublicState } from "@/lib/game";
 
 const STORAGE_KEY = "research_player_id";
 
@@ -83,11 +83,6 @@ export function GameBoard() {
   const onCellClick = async (index: number) => {
     if (!state || busy || finished || isCenter(index)) return;
     if (phase === "development") {
-      const cell = cells.get(index);
-      if (cell?.kind === "developed") {
-        setMessage("Эта клетка уже разработана");
-        return;
-      }
       setSelected(index);
       setMessage(null);
       return;
@@ -146,9 +141,14 @@ export function GameBoard() {
   const revealedBoard = debugBoard ?? state?.revealed ?? null;
   const developedSet = useMemo(() => {
     const set = new Set<number>();
-    for (const c of state?.cells ?? []) if (c.kind === "developed") set.add(c.index);
+    for (const c of state?.cells ?? []) if (c.kind === "developed" && !c.removed) set.add(c.index);
     return set;
   }, [state]);
+
+  const cyclesLeft = state ? state.config.gameLength - state.cycle + 1 : Infinity;
+  const cycleUrgent = !finished && cyclesLeft <= 5;
+  const selectedCell = selected === null ? undefined : cells.get(selected);
+  const selectionIsRemoval = selectedCell?.kind === "developed" && !selectedCell.removed;
 
   const frame =
     phase === "development"
@@ -166,7 +166,9 @@ export function GameBoard() {
               {finished ? "Игра завершена" : phase === "development" ? "Разработка" : "Исследование"}
             </p>
             <p className="text-xs text-muted-foreground">
-              Цикл {state?.cycle ?? 1} из {state?.config.gameLength ?? 25}
+              <span className={cycleUrgent ? "font-bold text-destructive" : ""}>
+                Цикл {state?.cycle ?? 1} из {state?.config.gameLength ?? 20}
+              </span>
               {!finished && phase === "research" ? ` · исследований осталось ${state?.researchLeft ?? 0}` : ""}
               {!finished && phase === "development" ? ` · разработок осталось ${state?.developmentLeft ?? 0}` : ""}
             </p>
@@ -210,8 +212,9 @@ export function GameBoard() {
                   className = "bg-[var(--tile-center)] text-[var(--tile-ink-strong)]";
                 } else if (cell?.kind === "developed") {
                   label = valueLabel(cell.value);
-                  className =
-                    cell.value > 0
+                  className = cell.removed
+                    ? "bg-[var(--tile-removed)] text-[var(--tile-removed-ink)]"
+                    : cell.value > 0
                       ? "bg-[var(--tile-positive)] text-[var(--tile-ink-strong)]"
                       : "bg-[var(--tile-negative)] text-[var(--tile-ink-strong)]";
                 } else if (revealedBoard) {
@@ -247,7 +250,11 @@ export function GameBoard() {
                     aria-label={`${cellName(i)}${label ? `: ${label}` : ""}`}
                     style={style}
                     className={`flex aspect-square items-center justify-center rounded-[4px] text-[7px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md sm:text-xs ${className} ${
-                      isSelected ? "ring-2 ring-sky-500 ring-offset-1" : ""
+                      isSelected
+                        ? selectionIsRemoval
+                          ? "ring-2 ring-black ring-offset-1"
+                          : "ring-2 ring-sky-500 ring-offset-1"
+                        : ""
                     } ${cell?.kind === "researched" && cell.depth === 2 ? "outline outline-1 outline-foreground/25" : ""}`}
                   >
                     {label}
@@ -262,13 +269,17 @@ export function GameBoard() {
           type="button"
           onClick={() => void onRelease()}
           disabled={phase !== "development" || selected === null || busy}
-          className={`h-16 w-full rounded-xl text-lg font-bold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:text-muted-foreground enabled:bg-sky-500 enabled:text-white enabled:shadow-lg enabled:hover:bg-sky-600 ${
+          className={`h-16 w-full rounded-xl text-lg font-bold text-white transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:text-muted-foreground enabled:shadow-lg ${
+            selectionIsRemoval
+              ? "enabled:bg-neutral-900 enabled:hover:bg-neutral-800"
+              : "enabled:bg-sky-500 enabled:hover:bg-sky-600"
+          } ${
             phase === "development"
               ? "disabled:bg-sky-100 disabled:opacity-100"
               : "border border-dashed border-border disabled:bg-muted/40"
           }`}
         >
-          {phase === "development" ? "Релиз" : ""}
+          {phase === "development" ? (selectionIsRemoval ? "Удалить" : "Релиз") : ""}
         </button>
       </div>
 
@@ -312,6 +323,7 @@ export function GameBoard() {
               <tr>
                 <th className="py-1 font-medium">Цикл</th>
                 <th className="py-1 font-medium">Клетка</th>
+                <th className="py-1 font-medium">Действие</th>
                 <th className="py-1 font-medium">Очки</th>
                 <th className="py-1 font-medium">Всего</th>
               </tr>
@@ -321,6 +333,7 @@ export function GameBoard() {
                 <tr key={`${h.cycle}-${h.index}-${idx}`} className="border-t border-border">
                   <td className="py-1">{h.cycle}</td>
                   <td className="py-1">{h.cell}</td>
+                  <td className="py-1">{ACTION_LABEL[h.action]}</td>
                   <td className={`py-1 ${h.points >= 0 ? "text-[var(--tile-positive-ink)]" : "text-destructive"}`}>
                     {valueLabel(h.points)}
                   </td>

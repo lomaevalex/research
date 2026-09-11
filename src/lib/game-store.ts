@@ -11,6 +11,7 @@ import {
   isAdjacentToAny,
   randomInterval,
   type GameConfig,
+  type HistoryAction,
   type HistoryEntry,
   type Interval,
   type Phase,
@@ -19,6 +20,8 @@ import {
 } from "./game";
 
 type Researched = { depth: 1 | 2; interval: Interval };
+
+type Developed = { value: number; removed: boolean };
 
 type Session = {
   id: string;
@@ -30,7 +33,7 @@ type Session = {
   score: number;
   moveSeq: number;
   researched: Map<number, Researched>;
-  developed: Map<number, number>;
+  developed: Map<number, Developed>;
   history: HistoryEntry[];
 };
 
@@ -119,6 +122,10 @@ export function research(session: Session, index: number): void {
   advance(session);
 }
 
+/**
+ * Разработческий ход. Тип действия определяет сервер по состоянию клетки:
+ * нет записи → разработка, активная → удаление, удалённая → повторная разработка.
+ */
 export function release(session: Session, index: number, expectedMoveSeq: number): void {
   if (phaseOf(session) === "finished") throw new MoveError("Игра завершена");
   if (phaseOf(session) !== "development") throw new MoveError("Сейчас идёт этап исследований");
@@ -128,26 +135,46 @@ export function release(session: Session, index: number, expectedMoveSeq: number
   }
   if (!Number.isInteger(index) || index < 0 || index > 80) throw new MoveError("Неверная клетка");
   if (isCenter(index)) throw new MoveError("Центральную клетку разрабатывать нельзя");
-  if (session.developed.has(index)) throw new MoveError("Эта клетка уже разработана");
-
-  if (session.developed.size === 0) {
-    const needResearched = session.config.researchMoves > 0;
-    if (needResearched && !session.researched.has(index)) {
-      throw new MoveError("Первая разработка возможна только на исследованной клетке");
-    }
-  } else if (!isAdjacentToAny(index, session.developed.keys())) {
-    throw new MoveError("Разработка должна примыкать к уже разработанной клетке");
-  }
 
   const value = session.board[index]!;
-  session.developed.set(index, value);
-  session.researched.delete(index);
-  session.score += value;
+  const existing = session.developed.get(index);
+  let action: HistoryAction;
+  let points: number;
+
+  if (!existing) {
+    // Новая разработка: связность считаем по всем когда-либо разработанным
+    // клеткам, включая удалённые.
+    if (session.developed.size === 0) {
+      const needResearched = session.config.researchMoves > 0;
+      if (needResearched && !session.researched.has(index)) {
+        throw new MoveError("Первая разработка возможна только на исследованной клетке");
+      }
+    } else if (!isAdjacentToAny(index, session.developed.keys())) {
+      throw new MoveError("Разработка должна примыкать к уже разработанной клетке");
+    }
+    session.developed.set(index, { value, removed: false });
+    session.researched.delete(index);
+    action = "develop";
+    points = value;
+  } else if (!existing.removed) {
+    // Удаление активной клетки: вычитаем её точное значение.
+    existing.removed = true;
+    action = "remove";
+    points = -existing.value;
+  } else {
+    // Повторная разработка ранее удалённой клетки.
+    existing.removed = false;
+    action = "redevelop";
+    points = existing.value;
+  }
+
+  session.score += points;
   session.history.push({
     cycle: session.cycle,
     index,
     cell: describeCell(index),
-    points: value,
+    action,
+    points,
     total: session.score,
   });
 
@@ -168,8 +195,8 @@ export function toPublicState(session: Session): PublicState {
   for (const [index, info] of session.researched) {
     cells.push({ index, kind: "researched", depth: info.depth, interval: info.interval });
   }
-  for (const [index, value] of session.developed) {
-    cells.push({ index, kind: "developed", value });
+  for (const [index, info] of session.developed) {
+    cells.push({ index, kind: "developed", value: info.value, removed: info.removed });
   }
 
   const phase = phaseOf(session);

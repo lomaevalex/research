@@ -107,6 +107,8 @@
   --tile-ink: oklch(0.42 0.03 260);
   --tile-ink-strong: oklch(0.25 0.05 260);
   --dev-outline: oklch(0.45 0.19 150);
+  --tile-removed: oklch(0.45 0.012 255.5);
+  --tile-removed-ink: oklch(0.97 0.005 255.5);
 }
 
 .dark {
