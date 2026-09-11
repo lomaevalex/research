@@ -205,7 +205,7 @@ function Host() {
           <header className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h1 className="text-3xl font-bold tracking-tight text-foreground">Игра {code}</h1>
-              <p className="text-sm text-muted-foreground">Версия 4.1 · ожидание игроков</p>
+              <p className="text-sm text-muted-foreground">Ожидание игроков</p>
             </div>
             <button
               type="button"
@@ -270,7 +270,7 @@ function Host() {
             Игра {code} · {players.length} игроков
           </h1>
           <p className="text-xs text-muted-foreground">
-            Версия 4.1 · циклов {gameLength} · исследований {view.config.researchMoves} · разработок{" "}
+            Циклов {gameLength} · исследований {view.config.researchMoves} · разработок{" "}
             {view.config.developmentMoves}
           </p>
         </div>
