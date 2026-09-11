@@ -148,18 +148,11 @@ export function release(session: Session, index: number, expectedMoveSeq: number
 
   if (!existing) {
     // Новая разработка: связность считаем по всем когда-либо разработанным
-    // клеткам, включая удалённые.
-    if (session.developed.size === 0) {
-      const needResearched = session.config.researchMoves > 0;
-      if (needResearched && !session.researched.has(index)) {
-        throw new MoveError("Первая разработка возможна только на исследованной клетке");
-      }
-      if (!needResearched && !isAdjacentToAny(index, [CENTER_INDEX])) {
-        throw new MoveError("Первая разработка должна примыкать к центральной клетке");
-      }
-    } else if (!isAdjacentToAny(index, session.developed.keys())) {
+    // клеткам, включая удалённые и стартовую E5.
+    if (!isAdjacentToAny(index, [...session.developed.keys(), CENTER_INDEX])) {
       throw new MoveError("Разработка должна примыкать к уже разработанной клетке");
     }
+
     session.developed.set(index, { value, removed: false });
     session.researched.delete(index);
     action = "develop";
