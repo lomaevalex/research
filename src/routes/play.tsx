@@ -172,7 +172,7 @@ function Play() {
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
         <header className="px-2">
           <h1 className="text-xl font-bold tracking-tight text-foreground">{displayName}</h1>
-          <p className="text-xs text-muted-foreground">Игра {code} · версия 4</p>
+          <p className="text-xs text-muted-foreground">Игра {code}</p>
         </header>
         <GameBoard multiplayer={{ code, token }} />
         <button
