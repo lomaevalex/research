@@ -79,20 +79,20 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
     (result: { ok: boolean; data: PublicState | null; error?: string }) => {
       if (result.data) {
         setState(result.data);
-        localStorage.setItem(STORAGE_KEY, result.data.playerId);
+        if (!ident) localStorage.setItem(STORAGE_KEY, result.data.playerId);
       }
       setMessage(result.ok ? null : (result.error ?? "Ход не сохранён"));
       if (result.ok) setSelected(null);
     },
-    [],
+    [ident],
   );
 
   useEffect(() => {
     if (loaded.current) return;
     loaded.current = true;
-    const playerId = localStorage.getItem(STORAGE_KEY);
-    void post<PublicState>("/api/game/state", { playerId }).then(applyResult);
-  }, [applyResult]);
+    const body = ident ?? { playerId: localStorage.getItem(STORAGE_KEY) };
+    void post<PublicState>(api.state, body).then(applyResult);
+  }, [applyResult, api.state, ident]);
 
   const cells: CellView = useMemo(() => {
     const map: CellView = new Map();
@@ -111,8 +111,8 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
       return;
     }
     setBusy(true);
-    const result = await post<PublicState>("/api/game/research", {
-      playerId: state.playerId,
+    const result = await post<PublicState>(api.research, {
+      ...(ident ?? { playerId: state.playerId }),
       index,
     });
     applyResult(result);
@@ -122,8 +122,8 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
   const onRelease = async () => {
     if (!state || selected === null || busy || phase !== "development") return;
     setBusy(true);
-    const result = await post<PublicState>("/api/game/release", {
-      playerId: state.playerId,
+    const result = await post<PublicState>(api.release, {
+      ...(ident ?? { playerId: state.playerId }),
       index: selected,
       moveSeq: state.moveSeq,
     });
@@ -132,7 +132,7 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
   };
 
   const onRestart = async () => {
-    if (busy) return;
+    if (busy || ident) return;
     setBusy(true);
     setDebugBoard(null);
     const playerId = state?.playerId ?? localStorage.getItem(STORAGE_KEY);
@@ -148,12 +148,13 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
       return;
     }
     setBusy(true);
-    const result = await post<PublicState & { revealed?: number[] }>("/api/game/reveal", {
-      playerId: state?.playerId ?? localStorage.getItem(STORAGE_KEY),
-    });
-    if (result.ok && result.data?.revealed) {
-      const { revealed, ...rest } = result.data;
-      setState({ ...rest, revealed: null });
+    const result = await post<PublicState>(
+      api.reveal,
+      ident ?? { playerId: state?.playerId ?? localStorage.getItem(STORAGE_KEY) },
+    );
+    const revealed = (result.raw?.["revealed"] ?? null) as number[] | null;
+    if (result.ok && revealed) {
+      if (result.data) setState({ ...result.data, revealed: null });
       setDebugBoard(revealed);
     } else {
       setMessage(result.error ?? "Не удалось получить поле");
