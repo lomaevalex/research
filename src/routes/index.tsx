@@ -1,21 +1,21 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 
-import { ResearchBoard } from "@/components/ResearchBoard";
+import { GameBoard } from "@/components/GameBoard";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Hypothesis Research — поле продуктовых гипотез" },
+      { title: "Hypothesis Research — исследуй и релизь гипотезы" },
       {
         name: "description",
         content:
-          "Игровое поле 9 × 9 из продуктовых гипотез: генерация связного дерева удачных гипотез и отладочный режим.",
+          "Одиночная игра по продуктовым гипотезам: исследуйте клетки поля 9 × 9, релизьте лучшие гипотезы и набирайте очки.",
       },
-      { property: "og:title", content: "Hypothesis Research — поле продуктовых гипотез" },
+      { property: "og:title", content: "Hypothesis Research — исследуй и релизь гипотезы" },
       {
         property: "og:description",
         content:
-          "Игровое поле 9 × 9 из продуктовых гипотез: генерация связного дерева удачных гипотез и отладочный режим.",
+          "Одиночная игра по продуктовым гипотезам: исследуйте клетки поля 9 × 9, релизьте лучшие гипотезы и набирайте очки.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -33,12 +33,14 @@ function Index() {
             Hypothesis Research
           </h1>
           <p className="text-sm text-muted-foreground">
-            Пространство продуктовых гипотез 9 × 9. Центр E5 — точка отсчёта, вокруг него растёт
-            связное дерево удачных гипотез.
+            Исследуйте пространство гипотез вокруг центра E5 и релизьте лучшие из них.{" "}
+            <Link to="/debug" className="font-semibold underline">
+              Отладка поля
+            </Link>
           </p>
         </header>
 
-        <ResearchBoard />
+        <GameBoard />
       </div>
     </main>
   );
