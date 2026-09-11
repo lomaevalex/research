@@ -322,13 +322,15 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
           <p className="text-base font-bold text-foreground">
             Игра окончена. Итоговый счёт: {state?.score ?? 0}
           </p>
-          <button
-            type="button"
-            onClick={() => void onRestart()}
-            className="mt-3 inline-flex h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
-          >
-            Новая игра
-          </button>
+          {!ident ? (
+            <button
+              type="button"
+              onClick={() => void onRestart()}
+              className="mt-3 inline-flex h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
+            >
+              Новая игра
+            </button>
+          ) : null}
         </div>
       ) : null}
 
