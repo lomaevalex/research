@@ -159,7 +159,9 @@ export function GameBoard() {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <div className={`flex flex-col gap-4 rounded-2xl border-4 p-3 transition-colors ${frame}`}>
+      <div
+        className={`flex flex-col gap-4 rounded-2xl border-2 p-2 transition-colors sm:border-4 sm:p-3 ${frame}`}
+      >
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-lg font-bold text-foreground">
@@ -180,7 +182,7 @@ export function GameBoard() {
         </div>
 
         <div
-          className="grid gap-[2px] rounded-xl bg-[var(--board-frame)] p-[6px] sm:gap-1 sm:p-2"
+          className="grid gap-[2px] rounded-xl bg-[var(--board-frame)] p-[2px] sm:gap-1 sm:p-2"
           style={{ gridTemplateColumns: `repeat(${GRID_SIZE + 1}, minmax(0, 1fr))` }}
         >
           <div aria-hidden className="aspect-square" />
@@ -252,10 +254,12 @@ export function GameBoard() {
                     className={`flex aspect-square items-center justify-center rounded-[4px] text-[7px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md sm:text-xs ${className} ${
                       isSelected
                         ? selectionIsRemoval
-                          ? "ring-2 ring-black ring-offset-1"
-                          : "ring-2 ring-sky-500 ring-offset-1"
-                        : ""
-                    } ${cell?.kind === "researched" && cell.depth === 2 ? "outline outline-1 outline-foreground/25" : ""}`}
+                          ? "outline outline-[3px] -outline-offset-2 outline-black"
+                          : "outline outline-[3px] -outline-offset-2 outline-sky-500"
+                        : cell?.kind === "researched" && cell.depth === 2
+                          ? "outline outline-1 outline-foreground/25"
+                          : ""
+                    }`}
                   >
                     {label}
                   </button>
@@ -305,14 +309,24 @@ export function GameBoard() {
       ) : null}
 
       {!finished ? (
-        <button
-          type="button"
-          onClick={() => void onToggleReveal()}
-          disabled={busy}
-          className="inline-flex h-10 items-center justify-center self-start rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
-        >
-          {debugBoard ? "Скрыть поле (отладка)" : "Открыть всё (отладка)"}
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => void onToggleReveal()}
+            disabled={busy}
+            className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
+          >
+            {debugBoard ? "Скрыть поле (отладка)" : "Открыть всё (отладка)"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void onRestart()}
+            disabled={busy}
+            className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
+          >
+            Новая игра
+          </button>
+        </div>
       ) : null}
 
       <section className="rounded-xl border border-input bg-card p-3">
