@@ -33,9 +33,8 @@ function Solo() {
             Одиночная тренировка
           </h1>
           <p className="text-sm text-muted-foreground">
-            Версия 4.1 ·{" "}
             <Link to="/" className="underline">
-              на главную
+              На главную
             </Link>
           </p>
         </header>
