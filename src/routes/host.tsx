@@ -76,7 +76,7 @@ function Host() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const [form, setForm] = useState({ researchMoves: 2, developmentMoves: 1, gameLength: 25 });
+  const [form, setForm] = useState({ researchMoves: 3, developmentMoves: 1, gameLength: 20 });
   const restored = useRef(false);
 
   useEffect(() => {
@@ -205,7 +205,7 @@ function Host() {
           <header className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h1 className="text-3xl font-bold tracking-tight text-foreground">Игра {code}</h1>
-              <p className="text-sm text-muted-foreground">Версия 4 · ожидание игроков</p>
+              <p className="text-sm text-muted-foreground">Версия 4.1 · ожидание игроков</p>
             </div>
             <button
               type="button"
@@ -270,7 +270,7 @@ function Host() {
             Игра {code} · {players.length} игроков
           </h1>
           <p className="text-xs text-muted-foreground">
-            Версия 4 · циклов {gameLength} · исследований {view.config.researchMoves} · разработок{" "}
+            Версия 4.1 · циклов {gameLength} · исследований {view.config.researchMoves} · разработок{" "}
             {view.config.developmentMoves}
           </p>
         </div>
@@ -290,7 +290,7 @@ function Host() {
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="cycle" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} width={40} />
-              <Tooltip />
+              <Tooltip content={<ScoreTooltip />} />
               {visible.map((p) => (
                 <Line
                   key={p.id}
@@ -410,6 +410,41 @@ function Host() {
         </a>
       </section>
     </main>
+  );
+}
+
+/**
+ * Подсказка графика: при 30 игроках стандартный список не помещается на экран,
+ * поэтому показываем игроков в несколько колонок, по убыванию очков.
+ */
+function ScoreTooltip(props: {
+  active?: boolean;
+  label?: string | number;
+  payload?: { name?: string; value?: number | string | null; color?: string }[];
+}) {
+  const { active, label, payload } = props;
+  if (!active || !payload || payload.length === 0) return null;
+  const rows = payload
+    .filter((item) => typeof item.value === "number")
+    .map((item) => ({ name: item.name ?? "", value: item.value as number, color: item.color }))
+    .sort((a, b) => b.value - a.value);
+  if (rows.length === 0) return null;
+
+  const columns = rows.length > 16 ? "grid-cols-3" : rows.length > 8 ? "grid-cols-2" : "grid-cols-1";
+
+  return (
+    <div className="max-w-[92vw] rounded-lg border border-input bg-card/95 p-2 shadow-lg backdrop-blur">
+      <p className="mb-1 text-xs font-semibold text-foreground">Цикл {label}</p>
+      <div className={`grid gap-x-3 gap-y-0.5 text-[11px] tabular-nums ${columns}`}>
+        {rows.map((row) => (
+          <div key={row.name} className="flex items-center gap-1.5">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
+            <span className="max-w-[9rem] truncate text-muted-foreground">{row.name}</span>
+            <span className="ml-auto font-semibold text-foreground">{row.value}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

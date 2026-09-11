@@ -9,7 +9,8 @@ import {
   DEFAULT_CONFIG,
   describeCell,
   isAdjacentToAny,
-  randomInterval,
+  planIntervals,
+  type CellIntervals,
   type GameConfig,
   type HistoryAction,
   type HistoryEntry,
@@ -35,8 +36,8 @@ export type Session = {
   researched: Map<number, Researched>;
   developed: Map<number, Developed>;
   history: HistoryEntry[];
-  /** Полный журнал подсказок, включая позже заменённые и удалённые интервалы. */
-  issuedIntervals: Interval[];
+  /** Интервалы всех клеток, рассчитанные сразу после генерации поля. */
+  intervals: Map<number, CellIntervals>;
 };
 
 const globalKey = "__research_game_sessions__";
@@ -50,9 +51,10 @@ function newId() {
 }
 
 export function createSession(id: string, config?: GameConfig): Session {
+  const board = generateBoard();
   return {
     id,
-    board: generateBoard(),
+    board,
     config: { ...(config ?? DEFAULT_CONFIG) },
     cycle: 1,
     researchUsed: 0,
@@ -60,11 +62,14 @@ export function createSession(id: string, config?: GameConfig): Session {
     score: 0,
     moveSeq: 0,
     researched: new Map(),
-    developed: new Map(),
+    // Стартовая клетка E5 сразу считается исследованной и разработанной:
+    // от неё всегда можно начать исследования и релизы.
+    developed: new Map([[CENTER_INDEX, { value: 0, removed: false }]]),
     history: [],
-    issuedIntervals: [],
+    intervals: planIntervals(board, CENTER_INDEX),
   };
 }
+
 
 export function getOrCreateSession(playerId?: string | null): Session {
   if (playerId) {
@@ -104,32 +109,23 @@ export function research(session: Session, index: number): void {
   if (known?.depth === 2) throw new MoveError("Клетка уже исследована углублённо");
 
   if (!known) {
-    const anchors = [...session.researched.keys(), ...session.developed.keys()];
-    const effectiveAnchors = anchors.length > 0 ? anchors : [CENTER_INDEX];
-    if (!isAdjacentToAny(index, effectiveAnchors)) {
+    const anchors = [...session.researched.keys(), ...session.developed.keys(), CENTER_INDEX];
+    if (!isAdjacentToAny(index, anchors)) {
       throw new MoveError("Исследовать можно только клетку рядом с исследованной или разработанной");
     }
   }
 
-  const value = session.board[index]!;
-  let interval: Interval;
-  if (!known) {
-    interval = randomInterval(value, 10);
-    session.researched.set(index, { depth: 1, interval });
-  } else {
-    interval = randomInterval(value, 5, known.interval);
-    session.researched.set(index, {
-      depth: 2,
-      interval,
-    });
-  }
-  // Поддерживает уже живущие в памяти сессии после горячего обновления сервера.
-  (session.issuedIntervals ??= []).push({ ...interval });
+  const planned = session.intervals?.get(index);
+  const interval: Interval = known
+    ? { ...(planned?.narrow ?? known.interval) }
+    : { ...(planned?.wide ?? { lo: -10, hi: -1 }) };
+  session.researched.set(index, { depth: known ? 2 : 1, interval });
 
   session.researchUsed += 1;
   session.moveSeq += 1;
   advance(session);
 }
+
 
 /**
  * Разработческий ход. Тип действия определяет сервер по состоянию клетки:
@@ -152,18 +148,11 @@ export function release(session: Session, index: number, expectedMoveSeq: number
 
   if (!existing) {
     // Новая разработка: связность считаем по всем когда-либо разработанным
-    // клеткам, включая удалённые.
-    if (session.developed.size === 0) {
-      const needResearched = session.config.researchMoves > 0;
-      if (needResearched && !session.researched.has(index)) {
-        throw new MoveError("Первая разработка возможна только на исследованной клетке");
-      }
-      if (!needResearched && !isAdjacentToAny(index, [CENTER_INDEX])) {
-        throw new MoveError("Первая разработка должна примыкать к центральной клетке");
-      }
-    } else if (!isAdjacentToAny(index, session.developed.keys())) {
+    // клеткам, включая удалённые и стартовую E5.
+    if (!isAdjacentToAny(index, [...session.developed.keys(), CENTER_INDEX])) {
       throw new MoveError("Разработка должна примыкать к уже разработанной клетке");
     }
+
     session.developed.set(index, { value, removed: false });
     session.researched.delete(index);
     action = "develop";
@@ -235,14 +224,19 @@ export function revealBoard(session: Session): number[] {
 
 export type IntervalStat = Interval & { count: number };
 
-/** Частоты всех когда-либо выданных интервалов этой партии. */
+/**
+ * Распределение широких интервалов по всем клеткам поля.
+ * Считается по заранее рассчитанной раскладке, поэтому доступно с первого хода.
+ * Порядок — от (1:10) вниз до (−10:−1).
+ */
 export function intervalStats(session: Session): IntervalStat[] {
   const counts = new Map<string, IntervalStat>();
-  for (const interval of session.issuedIntervals ?? []) {
-    const key = `${interval.lo}:${interval.hi}`;
+  for (const { wide } of session.intervals?.values() ?? []) {
+    const key = `${wide.lo}:${wide.hi}`;
     const current = counts.get(key);
     if (current) current.count += 1;
-    else counts.set(key, { ...interval, count: 1 });
+    else counts.set(key, { ...wide, count: 1 });
   }
-  return [...counts.values()].sort((a, b) => a.lo - b.lo || a.hi - b.hi);
+  return [...counts.values()].sort((a, b) => b.lo - a.lo || b.hi - a.hi);
 }
+

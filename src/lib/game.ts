@@ -93,35 +93,101 @@ export function describeCell(index: number) {
   return cellName(index);
 }
 
+/** Все интервалы ширины `width`, лежащие в −10…10. */
+function allIntervals(width: number): Interval[] {
+  const out: Interval[] = [];
+  for (let lo = -10; lo + width - 1 <= 10; lo += 1) out.push({ lo, hi: lo + width - 1 });
+  return out;
+}
+
+function contains(interval: Interval, value: number) {
+  return value >= interval.lo && value <= interval.hi;
+}
+
+function inside(inner: Interval, outer: Interval) {
+  return inner.lo >= outer.lo && inner.hi <= outer.hi;
+}
+
+function key(interval: Interval) {
+  return `${interval.lo}:${interval.hi}`;
+}
+
 /**
  * Случайный интервал ширины `width`, содержащий `value` и лежащий в −10…10.
- * Равномерно выбирается один из ВСЕХ допустимых интервалов, содержащих
- * значение (для ширины 10 и значения 3 это от (−6:3) до (1:10)). Благодаря
- * этому значение не прилипает к краю интервала.
- * Если задан `within`, интервал дополнительно обязан целиком входить в него —
- * так углублённое исследование не выдаёт подсказок за пределами широкого
- * интервала.
+ * Оставлен для точечных случаев; основная раздача идёт через `planIntervals`.
  */
 export function randomInterval(value: number, width: number, within?: Interval): Interval {
   const loBound = Math.max(-10, within?.lo ?? -10);
   const hiBound = Math.min(10, within?.hi ?? 10);
-
-  // lo должен удовлетворять: loBound <= lo <= hiBound - width + 1
-  // и lo <= value <= lo + width - 1.
   const loMin = Math.max(loBound, value - width + 1);
   const loMax = Math.min(hiBound - width + 1, value);
-
   if (loMin > loMax) {
-    // Нет интервала, целиком входящего в within и содержащего значение
-    // (теоретически невозможно, т.к. within сам содержит value).
-    // Откат: минимальный интервал вокруг значения в пределах поля.
     const lo = Math.max(-10, Math.min(value, 10 - width + 1));
     return { lo, hi: lo + width - 1 };
   }
-
   const lo = loMin + Math.floor(Math.random() * (loMax - loMin + 1));
   return { lo, hi: lo + width - 1 };
 }
+
+export type CellIntervals = { wide: Interval; narrow: Interval };
+
+/**
+ * Заранее раскладывает интервалы по всем клеткам поля.
+ *
+ * Интервалы раздаются квотами: клетки перебираются в случайном порядке, и
+ * каждой достаётся тот из подходящих интервалов, который пока выдан реже
+ * других. Это выравнивает распределение — иначе крайние интервалы (−10:−1)
+ * и (1:10) выпадали бы в несколько раз чаще средних, потому что у крайних
+ * значений почти нет альтернатив.
+ */
+export function planIntervals(board: number[], centerIndex: number): Map<number, CellIntervals> {
+  const wideOptions = allIntervals(10);
+  const narrowOptions = allIntervals(5);
+  const wideUsed = new Map<string, number>(wideOptions.map((i) => [key(i), 0]));
+  const narrowUsed = new Map<string, number>(narrowOptions.map((i) => [key(i), 0]));
+
+  const order: number[] = [];
+  for (let i = 0; i < board.length; i += 1) if (i !== centerIndex) order.push(i);
+  for (let i = order.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = order[i]!;
+    order[i] = order[j]!;
+    order[j] = tmp;
+  }
+
+  const leastUsed = (options: Interval[], used: Map<string, number>): Interval => {
+    let best = Infinity;
+    const pool: Interval[] = [];
+    for (const option of options) {
+      const count = used.get(key(option)) ?? 0;
+      if (count < best) {
+        best = count;
+        pool.length = 0;
+        pool.push(option);
+      } else if (count === best) {
+        pool.push(option);
+      }
+    }
+    const chosen = pool[Math.floor(Math.random() * pool.length)]!;
+    used.set(key(chosen), (used.get(key(chosen)) ?? 0) + 1);
+    return chosen;
+  };
+
+  const result = new Map<number, CellIntervals>();
+  for (const index of order) {
+    const value = board[index]!;
+    const wide = leastUsed(
+      wideOptions.filter((i) => contains(i, value)),
+      wideUsed,
+    );
+    const narrowCandidates = narrowOptions.filter((i) => contains(i, value) && inside(i, wide));
+    const narrow =
+      narrowCandidates.length > 0 ? leastUsed(narrowCandidates, narrowUsed) : randomInterval(value, 5, wide);
+    result.set(index, { wide, narrow });
+  }
+  return result;
+}
+
 
 export function formatInterval(interval: Interval) {
   return `(${interval.lo}:${interval.hi})`;

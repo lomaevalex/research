@@ -247,6 +247,8 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
 
                 let label = "";
                 let className = "bg-[var(--tile-closed)] text-[var(--tile-ink-strong)]";
+                // Точные значения — крупные, интервалы — мелкие, чтобы (−10:−1) помещался.
+                let fontClass = "text-[13px] sm:text-base";
                 let style: CSSProperties | undefined;
 
                 if (center) {
@@ -270,8 +272,10 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
                 } else if (cell?.kind === "researched") {
                   label = formatInterval(cell.interval);
                   className = "text-[var(--tile-ink-strong)]";
+                  fontClass = "text-[8px] sm:text-[10px]";
                   style = { backgroundColor: intervalColor(cell.interval.lo, cell.interval.hi) };
                 }
+
 
                 if (developedSet.has(i)) {
                   const parts: string[] = [];
@@ -292,7 +296,7 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
                     onClick={() => void onCellClick(i)}
                     aria-label={`${cellName(i)}${label ? `: ${label}` : ""}`}
                     style={style}
-                    className={`flex aspect-square items-center justify-center rounded-[4px] text-[10px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md sm:text-xs ${className} ${
+                    className={`flex aspect-square items-center justify-center rounded-[4px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md ${fontClass} ${className} ${
                       isSelected
                         ? selectionIsRemoval
                           ? "outline outline-[3px] -outline-offset-2 outline-black"
@@ -379,9 +383,9 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
 
       {debugBoard ? (
         <section className="rounded-xl border border-input bg-card p-3">
-          <p className="text-sm font-semibold text-foreground">Все выданные интервалы</p>
+          <p className="text-sm font-semibold text-foreground">Распределение интервалов на поле</p>
           {debugIntervals.length > 0 ? (
-            <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs tabular-nums sm:grid-cols-3">
+            <div className="mt-2 flex flex-col gap-1 text-xs tabular-nums">
               {debugIntervals.map((item) => (
                 <p key={`${item.lo}:${item.hi}`}>
                   {formatInterval(item)} — <span className="font-semibold">{item.count}</span>
@@ -389,8 +393,9 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
               ))}
             </div>
           ) : (
-            <p className="mt-1 text-xs text-muted-foreground">Интервалы ещё не выдавались.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Интервалы недоступны.</p>
           )}
+
         </section>
       ) : null}
 
