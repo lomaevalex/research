@@ -47,6 +47,7 @@ export function GameBoard() {
   const [message, setMessage] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [debugBoard, setDebugBoard] = useState<number[] | null>(null);
   const loaded = useRef(false);
 
   const applyResult = useCallback(
@@ -113,8 +114,28 @@ export function GameBoard() {
   const onRestart = async () => {
     if (busy) return;
     setBusy(true);
+    setDebugBoard(null);
     const playerId = state?.playerId ?? localStorage.getItem(STORAGE_KEY);
     applyResult(await post<PublicState>("/api/game/restart", { playerId }));
+    setBusy(false);
+  };
+
+  const onToggleReveal = async () => {
+    if (busy) return;
+    if (debugBoard) {
+      setDebugBoard(null);
+      return;
+    }
+    setBusy(true);
+    const result = await post<PublicState & { revealed?: number[] }>("/api/game/reveal", {
+      playerId: state?.playerId ?? localStorage.getItem(STORAGE_KEY),
+    });
+    if (result.ok && result.data?.revealed) {
+      setState(result.data);
+      setDebugBoard(result.data.revealed);
+    } else {
+      setMessage(result.error ?? "Не удалось получить поле");
+    }
     setBusy(false);
   };
 
