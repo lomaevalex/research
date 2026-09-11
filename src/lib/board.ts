@@ -267,6 +267,13 @@ export function validateBoard(board: Board): ValidationResult {
     if (overloaded.length > 0) {
       errors.push(`Клетки с 4 положительными соседями: ${overloaded.map(cellName).join(", ")}`);
     }
+
+    const forks = positives.filter(
+      (i) => neighborsOf(i).filter((n) => positiveSet.has(n)).length === 3,
+    );
+    if (forks.length > MAX_FORKS) {
+      errors.push(`Клеток с 3 положительными соседями: ${forks.length}, максимум ${MAX_FORKS}`);
+    }
   }
 
   return { valid: errors.length === 0, errors };
