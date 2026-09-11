@@ -123,7 +123,8 @@ export function research(session: Session, index: number): void {
       interval,
     });
   }
-  session.issuedIntervals.push({ ...interval });
+  // Поддерживает уже живущие в памяти сессии после горячего обновления сервера.
+  (session.issuedIntervals ??= []).push({ ...interval });
 
   session.researchUsed += 1;
   session.moveSeq += 1;
@@ -237,7 +238,7 @@ export type IntervalStat = Interval & { count: number };
 /** Частоты всех когда-либо выданных интервалов этой партии. */
 export function intervalStats(session: Session): IntervalStat[] {
   const counts = new Map<string, IntervalStat>();
-  for (const interval of session.issuedIntervals) {
+  for (const interval of session.issuedIntervals ?? []) {
     const key = `${interval.lo}:${interval.hi}`;
     const current = counts.get(key);
     if (current) current.count += 1;
