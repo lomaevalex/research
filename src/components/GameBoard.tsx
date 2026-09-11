@@ -1,0 +1,273 @@
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+
+import { GRID_SIZE, cellName, isCenter } from "@/lib/board";
+import { formatInterval, type PublicCell, type PublicState } from "@/lib/game";
+
+const STORAGE_KEY = "research_player_id";
+
+type CellView = Map<number, PublicCell>;
+
+function intervalColor(lo: number, hi: number) {
+  const mid = (lo + hi) / 2;
+  const t = Math.min(1, Math.abs(mid) / 10);
+  const lightness = 0.95 - 0.12 * t;
+  const chroma = 0.02 + 0.1 * t;
+  const hue = mid >= 0 ? 150 : 25;
+  return `oklch(${lightness.toFixed(3)} ${chroma.toFixed(3)} ${hue})`;
+}
+
+function valueLabel(v: number) {
+  if (v === 0) return "0";
+  return v > 0 ? `+${v}` : `−${Math.abs(v)}`;
+}
+
+async function post<T>(url: string, body: unknown): Promise<{ ok: boolean; data: T | null; error?: string }> {
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const json = (await res.json()) as Record<string, unknown>;
+    if (!res.ok) {
+      return {
+        ok: false,
+        data: (json["state"] as T) ?? null,
+        error: (json["error"] as string) ?? "Ход не сохранён",
+      };
+    }
+    return { ok: true, data: json as T };
+  } catch {
+    return { ok: false, data: null, error: "Ход не сохранён: нет связи с сервером" };
+  }
+}
+
+export function GameBoard() {
+  const [state, setState] = useState<PublicState | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const loaded = useRef(false);
+
+  const applyResult = useCallback(
+    (result: { ok: boolean; data: PublicState | null; error?: string }) => {
+      if (result.data) {
+        setState(result.data);
+        localStorage.setItem(STORAGE_KEY, result.data.playerId);
+      }
+      setMessage(result.ok ? null : (result.error ?? "Ход не сохранён"));
+      if (result.ok) setSelected(null);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (loaded.current) return;
+    loaded.current = true;
+    const playerId = localStorage.getItem(STORAGE_KEY);
+    void post<PublicState>("/api/game/state", { playerId }).then(applyResult);
+  }, [applyResult]);
+
+  const cells: CellView = useMemo(() => {
+    const map: CellView = new Map();
+    for (const c of state?.cells ?? []) map.set(c.index, c);
+    return map;
+  }, [state]);
+
+  const phase = state?.phase ?? "research";
+  const finished = phase === "finished";
+
+  const onCellClick = async (index: number) => {
+    if (!state || busy || finished || isCenter(index)) return;
+    if (phase === "development") {
+      const cell = cells.get(index);
+      if (cell?.kind === "developed") {
+        setMessage("Эта клетка уже разработана");
+        return;
+      }
+      setSelected(index);
+      setMessage(null);
+      return;
+    }
+    setBusy(true);
+    const result = await post<PublicState>("/api/game/research", {
+      playerId: state.playerId,
+      index,
+    });
+    applyResult(result);
+    setBusy(false);
+  };
+
+  const onRelease = async () => {
+    if (!state || selected === null || busy || phase !== "development") return;
+    setBusy(true);
+    const result = await post<PublicState>("/api/game/release", {
+      playerId: state.playerId,
+      index: selected,
+      moveSeq: state.moveSeq,
+    });
+    applyResult(result);
+    setBusy(false);
+  };
+
+  const onRestart = async () => {
+    if (busy) return;
+    setBusy(true);
+    const playerId = state?.playerId ?? localStorage.getItem(STORAGE_KEY);
+    applyResult(await post<PublicState>("/api/game/restart", { playerId }));
+    setBusy(false);
+  };
+
+  const frame =
+    phase === "development"
+      ? "border-sky-400 bg-sky-50/40"
+      : finished
+        ? "border-input bg-card"
+        : "border-amber-300 bg-amber-50/40";
+
+  return (
+    <div className="flex w-full flex-col gap-4">
+      <div className={`flex flex-col gap-4 rounded-2xl border-4 p-3 transition-colors ${frame}`}>
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="text-lg font-bold text-foreground">
+              {finished ? "Игра завершена" : phase === "development" ? "Разработка" : "Исследование"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Цикл {state?.cycle ?? 1} из {state?.config.gameLength ?? 25}
+              {!finished && phase === "research" ? ` · исследований осталось ${state?.researchLeft ?? 0}` : ""}
+              {!finished && phase === "development" ? ` · разработок осталось ${state?.developmentLeft ?? 0}` : ""}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-muted-foreground">Очки</p>
+            <p className="text-2xl font-bold tabular-nums text-foreground">{state?.score ?? 0}</p>
+          </div>
+        </div>
+
+        <div
+          className="grid gap-[2px] rounded-xl bg-[var(--board-frame)] p-[6px] sm:gap-1 sm:p-2"
+          style={{ gridTemplateColumns: `repeat(${GRID_SIZE + 1}, minmax(0, 1fr))` }}
+        >
+          <div aria-hidden className="aspect-square" />
+          {Array.from({ length: GRID_SIZE }, (_, c) => (
+            <div
+              key={`col-${c}`}
+              className="flex aspect-square items-center justify-center text-[10px] font-semibold tabular-nums text-muted-foreground sm:text-sm"
+            >
+              {c + 1}
+            </div>
+          ))}
+          {Array.from({ length: GRID_SIZE }, (_, r) => (
+            <Fragment key={`row-${r}`}>
+              <div className="flex aspect-square items-center justify-center text-[10px] font-semibold text-muted-foreground sm:text-sm">
+                {String.fromCharCode(65 + r)}
+              </div>
+              {Array.from({ length: GRID_SIZE }, (_, c) => {
+                const i = r * GRID_SIZE + c;
+                const center = isCenter(i);
+                const cell = cells.get(i);
+                const isSelected = selected === i;
+
+                let label = "";
+                let className = "bg-[var(--tile-closed)] text-[var(--tile-ink-strong)]";
+                let style: CSSProperties | undefined;
+
+                if (center) {
+                  label = "0";
+                  className = "bg-[var(--tile-center)] text-[var(--tile-ink-strong)]";
+                } else if (cell?.kind === "developed") {
+                  label = valueLabel(cell.value);
+                  className =
+                    cell.value > 0
+                      ? "bg-[var(--tile-positive)] text-[var(--tile-ink-strong)]"
+                      : "bg-[var(--tile-negative)] text-[var(--tile-ink-strong)]";
+                } else if (cell?.kind === "researched") {
+                  label = formatInterval(cell.interval);
+                  className = "text-[var(--tile-ink-strong)]";
+                  style = { backgroundColor: intervalColor(cell.interval.lo, cell.interval.hi) };
+                }
+
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    disabled={busy || finished || center}
+                    onClick={() => void onCellClick(i)}
+                    aria-label={`${cellName(i)}${label ? `: ${label}` : ""}`}
+                    style={style}
+                    className={`flex aspect-square items-center justify-center rounded-[4px] text-[7px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md sm:text-xs ${className} ${
+                      isSelected ? "ring-2 ring-sky-500 ring-offset-1" : ""
+                    } ${cell?.kind === "researched" && cell.depth === 2 ? "outline outline-1 outline-foreground/25" : ""}`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </Fragment>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void onRelease()}
+          disabled={phase !== "development" || selected === null || busy}
+          className="h-16 w-full rounded-xl text-lg font-bold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground enabled:bg-sky-500 enabled:text-white enabled:shadow-lg enabled:hover:bg-sky-600"
+        >
+          Релиз
+        </button>
+      </div>
+
+      {message ? (
+        <p className="rounded-lg border border-destructive bg-card p-3 text-sm font-semibold text-destructive">
+          {message}
+        </p>
+      ) : null}
+
+      {finished ? (
+        <div className="rounded-xl border border-input bg-card p-4">
+          <p className="text-base font-bold text-foreground">
+            Игра окончена. Итоговый счёт: {state?.score ?? 0}
+          </p>
+          <button
+            type="button"
+            onClick={() => void onRestart()}
+            className="mt-3 inline-flex h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
+          >
+            Новая игра
+          </button>
+        </div>
+      ) : null}
+
+      <section className="rounded-xl border border-input bg-card p-3">
+        <p className="mb-2 text-sm font-semibold text-foreground">История</p>
+        {state && state.history.length > 0 ? (
+          <table className="w-full text-left text-xs tabular-nums">
+            <thead className="text-muted-foreground">
+              <tr>
+                <th className="py-1 font-medium">Цикл</th>
+                <th className="py-1 font-medium">Клетка</th>
+                <th className="py-1 font-medium">Очки</th>
+                <th className="py-1 font-medium">Всего</th>
+              </tr>
+            </thead>
+            <tbody>
+              {state.history.map((h, idx) => (
+                <tr key={`${h.cycle}-${h.index}-${idx}`} className="border-t border-border">
+                  <td className="py-1">{h.cycle}</td>
+                  <td className="py-1">{h.cell}</td>
+                  <td className={`py-1 ${h.points >= 0 ? "text-[var(--tile-positive-ink)]" : "text-destructive"}`}>
+                    {valueLabel(h.points)}
+                  </td>
+                  <td className="py-1 font-semibold">{h.total}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="text-xs text-muted-foreground">Пока ни одна гипотеза не зарелизена.</p>
+        )}
+      </section>
+    </div>
+  );
+}

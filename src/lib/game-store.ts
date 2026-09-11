@@ -1,0 +1,189 @@
+/**
+ * Хранилище игровых сессий в памяти Node.js-процесса.
+ * Сервер — единственный источник истины: настоящие значения поля живут только здесь.
+ * Данные пропадают при перезапуске процесса — на этом этапе это допустимо.
+ */
+
+import { generateBoard, isCenter, type Board } from "./board";
+import {
+  DEFAULT_CONFIG,
+  describeCell,
+  isAdjacentToAny,
+  randomInterval,
+  type GameConfig,
+  type HistoryEntry,
+  type Interval,
+  type Phase,
+  type PublicCell,
+  type PublicState,
+} from "./game";
+
+type Researched = { depth: 1 | 2; interval: Interval };
+
+type Session = {
+  id: string;
+  board: Board;
+  config: GameConfig;
+  cycle: number;
+  researchUsed: number;
+  developmentUsed: number;
+  score: number;
+  moveSeq: number;
+  researched: Map<number, Researched>;
+  developed: Map<number, number>;
+  history: HistoryEntry[];
+};
+
+const globalKey = "__research_game_sessions__";
+const store: Map<string, Session> = ((globalThis as Record<string, unknown>)[globalKey] ??=
+  new Map()) as Map<string, Session>;
+
+export class MoveError extends Error {}
+
+function newId() {
+  return `p_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+}
+
+function createSession(id: string): Session {
+  return {
+    id,
+    board: generateBoard(),
+    config: { ...DEFAULT_CONFIG },
+    cycle: 1,
+    researchUsed: 0,
+    developmentUsed: 0,
+    score: 0,
+    moveSeq: 0,
+    researched: new Map(),
+    developed: new Map(),
+    history: [],
+  };
+}
+
+export function getOrCreateSession(playerId?: string | null): Session {
+  if (playerId) {
+    const existing = store.get(playerId);
+    if (existing) return existing;
+  }
+  const id = playerId && /^[\w-]{4,64}$/.test(playerId) ? playerId : newId();
+  const session = createSession(id);
+  store.set(id, session);
+  return session;
+}
+
+function phaseOf(session: Session): Phase {
+  if (session.cycle > session.config.gameLength) return "finished";
+  if (session.researchUsed < session.config.researchMoves) return "research";
+  if (session.developmentUsed < session.config.developmentMoves) return "development";
+  return "research";
+}
+
+function advance(session: Session) {
+  const { researchMoves, developmentMoves } = session.config;
+  if (session.researchUsed >= researchMoves && session.developmentUsed >= developmentMoves) {
+    session.cycle += 1;
+    session.researchUsed = 0;
+    session.developmentUsed = 0;
+  }
+}
+
+export function research(session: Session, index: number): void {
+  if (phaseOf(session) === "finished") throw new MoveError("Игра завершена");
+  if (phaseOf(session) !== "research") throw new MoveError("Сейчас идёт этап разработки");
+  if (!Number.isInteger(index) || index < 0 || index > 80) throw new MoveError("Неверная клетка");
+  if (isCenter(index)) throw new MoveError("Центральная клетка уже известна");
+  if (session.developed.has(index)) throw new MoveError("Клетка уже разработана");
+
+  const known = session.researched.get(index);
+  if (known?.depth === 2) throw new MoveError("Клетка уже исследована углублённо");
+
+  if (!known) {
+    const anyResearched = session.researched.size > 0;
+    if (anyResearched && !isAdjacentToAny(index, session.researched.keys())) {
+      throw new MoveError("Исследовать можно только клетку рядом с уже исследованной");
+    }
+  }
+
+  const value = session.board[index]!;
+  if (!known) {
+    session.researched.set(index, { depth: 1, interval: randomInterval(value, 10) });
+  } else {
+    session.researched.set(index, {
+      depth: 2,
+      interval: randomInterval(value, 5, known.interval),
+    });
+  }
+
+  session.researchUsed += 1;
+  session.moveSeq += 1;
+  advance(session);
+}
+
+export function release(session: Session, index: number, expectedMoveSeq: number): void {
+  if (phaseOf(session) === "finished") throw new MoveError("Игра завершена");
+  if (phaseOf(session) !== "development") throw new MoveError("Сейчас идёт этап исследований");
+  if (expectedMoveSeq !== session.moveSeq) {
+    // Повторная отправка того же «Релиза» — ход уже учтён, очки не начисляем.
+    throw new MoveError("Этот ход уже учтён");
+  }
+  if (!Number.isInteger(index) || index < 0 || index > 80) throw new MoveError("Неверная клетка");
+  if (isCenter(index)) throw new MoveError("Центральную клетку разрабатывать нельзя");
+  if (session.developed.has(index)) throw new MoveError("Эта клетка уже разработана");
+
+  if (session.developed.size === 0) {
+    const needResearched = session.config.researchMoves > 0;
+    if (needResearched && !session.researched.has(index)) {
+      throw new MoveError("Первая разработка возможна только на исследованной клетке");
+    }
+  } else if (!isAdjacentToAny(index, session.developed.keys())) {
+    throw new MoveError("Разработка должна примыкать к уже разработанной клетке");
+  }
+
+  const value = session.board[index]!;
+  session.developed.set(index, value);
+  session.researched.delete(index);
+  session.score += value;
+  session.history.push({
+    cycle: session.cycle,
+    index,
+    cell: describeCell(index),
+    points: value,
+    total: session.score,
+  });
+
+  session.developmentUsed += 1;
+  session.moveSeq += 1;
+  advance(session);
+}
+
+export function resetSession(session: Session): Session {
+  const fresh = createSession(session.id);
+  store.set(session.id, fresh);
+  return fresh;
+}
+
+/** Публичное состояние: скрытые значения клеток сюда не попадают. */
+export function toPublicState(session: Session): PublicState {
+  const cells: PublicCell[] = [];
+  for (const [index, info] of session.researched) {
+    cells.push({ index, kind: "researched", depth: info.depth, interval: info.interval });
+  }
+  for (const [index, value] of session.developed) {
+    cells.push({ index, kind: "developed", value });
+  }
+
+  const phase = phaseOf(session);
+  return {
+    playerId: session.id,
+    config: session.config,
+    cycle: Math.min(session.cycle, session.config.gameLength),
+    phase,
+    researchLeft: Math.max(0, session.config.researchMoves - session.researchUsed),
+    developmentLeft: Math.max(0, session.config.developmentMoves - session.developmentUsed),
+    score: session.score,
+    moveSeq: session.moveSeq,
+    history: session.history,
+    cells,
+    centerIndex: 40,
+  };
+}
