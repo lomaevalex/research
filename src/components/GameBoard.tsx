@@ -269,13 +269,17 @@ export function GameBoard() {
           type="button"
           onClick={() => void onRelease()}
           disabled={phase !== "development" || selected === null || busy}
-          className={`h-16 w-full rounded-xl text-lg font-bold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:text-muted-foreground enabled:bg-sky-500 enabled:text-white enabled:shadow-lg enabled:hover:bg-sky-600 ${
+          className={`h-16 w-full rounded-xl text-lg font-bold text-white transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:text-muted-foreground enabled:shadow-lg ${
+            selectionIsRemoval
+              ? "enabled:bg-neutral-900 enabled:hover:bg-neutral-800"
+              : "enabled:bg-sky-500 enabled:hover:bg-sky-600"
+          } ${
             phase === "development"
               ? "disabled:bg-sky-100 disabled:opacity-100"
               : "border border-dashed border-border disabled:bg-muted/40"
           }`}
         >
-          {phase === "development" ? "Релиз" : ""}
+          {phase === "development" ? (selectionIsRemoval ? "Удалить" : "Релиз") : ""}
         </button>
       </div>
 
