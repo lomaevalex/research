@@ -26,7 +26,7 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   return (
-    <main className="min-h-screen bg-background px-3 py-6 sm:px-6 sm:py-10">
+    <main className="min-h-screen bg-background px-1 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
         <header className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
