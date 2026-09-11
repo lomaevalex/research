@@ -32,7 +32,7 @@ function Index() {
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Hypothesis Research
           </h1>
-          <p className="text-sm text-muted-foreground">Версия 3</p>
+          <p className="text-sm text-muted-foreground">Версия 3.1</p>
         </header>
 
         <GameBoard />

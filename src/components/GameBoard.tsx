@@ -183,9 +183,9 @@ export function GameBoard() {
 
         <div
           className="grid gap-[2px] rounded-xl bg-[var(--board-frame)] p-[2px] sm:gap-1 sm:p-2"
-          style={{ gridTemplateColumns: `repeat(${GRID_SIZE + 1}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `1.5rem repeat(${GRID_SIZE}, minmax(0, 1fr))` }}
         >
-          <div aria-hidden className="aspect-square" />
+          <div aria-hidden />
           {Array.from({ length: GRID_SIZE }, (_, c) => (
             <div
               key={`col-${c}`}
@@ -196,7 +196,7 @@ export function GameBoard() {
           ))}
           {Array.from({ length: GRID_SIZE }, (_, r) => (
             <Fragment key={`row-${r}`}>
-              <div className="flex aspect-square items-center justify-center text-[10px] font-semibold text-muted-foreground sm:text-sm">
+              <div className="flex items-center justify-center text-[10px] font-semibold text-muted-foreground sm:text-sm">
                 {String.fromCharCode(65 + r)}
               </div>
               {Array.from({ length: GRID_SIZE }, (_, c) => {
@@ -251,7 +251,7 @@ export function GameBoard() {
                     onClick={() => void onCellClick(i)}
                     aria-label={`${cellName(i)}${label ? `: ${label}` : ""}`}
                     style={style}
-                    className={`flex aspect-square items-center justify-center rounded-[4px] text-[7px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md sm:text-xs ${className} ${
+                    className={`flex aspect-square items-center justify-center rounded-[4px] text-[10px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md sm:text-xs ${className} ${
                       isSelected
                         ? selectionIsRemoval
                           ? "outline outline-[3px] -outline-offset-2 outline-black"
