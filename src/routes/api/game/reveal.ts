@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { getOrCreateSession, revealBoard, toPublicState } from "@/lib/game-store";
+import { getOrCreateSession, intervalStats, revealBoard, toPublicState } from "@/lib/game-store";
 
 /** Отладочный метод: возвращает полное поле текущей сессии. */
 export const Route = createFileRoute("/api/game/reveal")({
@@ -11,7 +11,7 @@ export const Route = createFileRoute("/api/game/reveal")({
         const session = getOrCreateSession(body.playerId ?? null);
         const state = toPublicState(session);
         return Response.json(
-          { ...state, revealed: revealBoard(session) },
+          { ...state, revealed: revealBoard(session), intervalStats: intervalStats(session) },
           { headers: { "cache-control": "no-store" } },
         );
       },

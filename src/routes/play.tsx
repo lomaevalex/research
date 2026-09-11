@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { GameBoard } from "@/components/GameBoard";
@@ -43,6 +43,7 @@ async function post<T>(url: string, body: unknown): Promise<T & { error?: string
 }
 
 function Play() {
+  const navigate = useNavigate();
   const { s } = Route.useSearch();
   const [code, setCode] = useState(s);
   const [codeInput, setCodeInput] = useState("");
@@ -99,6 +100,14 @@ function Play() {
     }
     setBusy(false);
   }, [code, name, busy]);
+
+  const onExit = useCallback(() => {
+    if (storageKey) localStorage.removeItem(storageKey);
+    setToken(null);
+    setDisplayName(null);
+    setStarted(false);
+    void navigate({ to: "/" });
+  }, [navigate, storageKey]);
 
   if (!code) {
     return (
@@ -166,6 +175,13 @@ function Play() {
           <p className="text-xs text-muted-foreground">Игра {code} · версия 4</p>
         </header>
         <GameBoard multiplayer={{ code, token }} />
+        <button
+          type="button"
+          onClick={onExit}
+          className="mx-2 mt-2 h-11 rounded-lg border border-input bg-card text-sm font-semibold text-muted-foreground"
+        >
+          Выйти
+        </button>
       </div>
     </main>
   );

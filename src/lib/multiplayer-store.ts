@@ -144,6 +144,17 @@ export function requirePlayer(code?: string | null, token?: string | null) {
   return { session, player };
 }
 
+/** Плотный рейтинг: одинаковые очки делят место без пропусков (1, 2, 2, 3). */
+export function playerRanking(session: HostSession, player: Player) {
+  const scores = [...new Set([...session.players.values()].map((item) => item.game.score))].sort(
+    (a, b) => b - a,
+  );
+  return {
+    rank: Math.max(1, scores.indexOf(player.game.score) + 1),
+    playerCount: session.players.size,
+  };
+}
+
 function phaseOfGame(game: Session): Phase {
   if (game.cycle > game.config.gameLength) return "finished";
   return game.researchUsed < game.config.researchMoves ? "research" : "development";

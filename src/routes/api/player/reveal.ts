@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { revealBoard, toPublicState } from "@/lib/game-store";
-import { HostError, requirePlayer } from "@/lib/multiplayer-store";
+import { intervalStats, revealBoard, toPublicState } from "@/lib/game-store";
+import { HostError, playerRanking, requirePlayer } from "@/lib/multiplayer-store";
 
 /** Отладка версии 4: игрок может посмотреть своё поле целиком. */
 export const Route = createFileRoute("/api/player/reveal")({
@@ -16,8 +16,9 @@ export const Route = createFileRoute("/api/player/reveal")({
             {
               started: true,
               displayName: player.displayName,
-              state: toPublicState(player.game),
+              state: { ...toPublicState(player.game), ...playerRanking(session, player) },
               revealed: revealBoard(player.game),
+              intervalStats: intervalStats(player.game),
             },
             { headers: { "cache-control": "no-store" } },
           );

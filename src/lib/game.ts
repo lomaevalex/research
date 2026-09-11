@@ -76,6 +76,9 @@ export type PublicState = {
   centerIndex: number;
   /** Полное поле: отдаётся только после завершения игры. */
   revealed?: number[] | null;
+  /** Текущее место доступно только игроку многопользовательской сессии. */
+  rank?: number;
+  playerCount?: number;
 };
 
 export const CENTER = CENTER_INDEX;

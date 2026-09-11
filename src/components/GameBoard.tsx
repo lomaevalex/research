@@ -6,6 +6,7 @@ import { ACTION_LABEL, formatInterval, type PublicCell, type PublicState } from 
 const STORAGE_KEY = "research_player_id";
 
 type CellView = Map<number, PublicCell>;
+type IntervalStat = { lo: number; hi: number; count: number };
 
 function intervalColor(lo: number, hi: number) {
   // Плавная шкала по середине интервала: 0 — жёлтый, в плюс — к зелёному,
@@ -73,6 +74,7 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [debugBoard, setDebugBoard] = useState<number[] | null>(null);
+  const [debugIntervals, setDebugIntervals] = useState<IntervalStat[]>([]);
   const loaded = useRef(false);
 
   const applyResult = useCallback(
@@ -93,6 +95,17 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
     const body = ident ?? { playerId: localStorage.getItem(STORAGE_KEY) };
     void post<PublicState>(api.state, body).then(applyResult);
   }, [applyResult, api.state, ident]);
+
+  // В мультиплеере состояние и текущее место обновляются раз в 1500 мс.
+  useEffect(() => {
+    if (!ident) return;
+    const id = setInterval(() => {
+      void post<PublicState>(api.state, ident).then((result) => {
+        if (result.ok && result.data) setState(result.data);
+      });
+    }, 1500);
+    return () => clearInterval(id);
+  }, [api.state, ident]);
 
   const cells: CellView = useMemo(() => {
     const map: CellView = new Map();
@@ -144,6 +157,7 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
     if (busy) return;
     if (debugBoard) {
       setDebugBoard(null);
+      setDebugIntervals([]);
       setState((prev) => (prev ? { ...prev, revealed: null } : prev));
       return;
     }
@@ -153,9 +167,11 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
       ident ?? { playerId: state?.playerId ?? localStorage.getItem(STORAGE_KEY) },
     );
     const revealed = (result.raw?.["revealed"] ?? null) as number[] | null;
+    const stats = (result.raw?.["intervalStats"] ?? []) as IntervalStat[];
     if (result.ok && revealed) {
       if (result.data) setState({ ...result.data, revealed: null });
       setDebugBoard(revealed);
+      setDebugIntervals(stats);
     } else {
       setMessage(result.error ?? "Не удалось получить поле");
     }
@@ -235,7 +251,8 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
 
                 if (center) {
                   label = "0";
-                  className = "bg-[var(--tile-center)] text-[var(--tile-ink-strong)]";
+                  className =
+                    "bg-[var(--tile-center)] text-[var(--tile-ink-strong)] outline outline-2 -outline-offset-2 outline-sky-500";
                 } else if (cell?.kind === "developed") {
                   label = valueLabel(cell.value);
                   className = cell.removed
@@ -322,6 +339,11 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
           <p className="text-base font-bold text-foreground">
             Игра окончена. Итоговый счёт: {state?.score ?? 0}
           </p>
+          {ident && state?.rank && state.playerCount ? (
+            <p className="mt-1 text-sm font-semibold text-muted-foreground">
+              Текущее место: {state.rank} из {state.playerCount}
+            </p>
+          ) : null}
           {!ident ? (
             <button
               type="button"
@@ -334,17 +356,16 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
         </div>
       ) : null}
 
-      {!finished ? (
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => void onToggleReveal()}
-            disabled={busy}
-            className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
-          >
-            {debugBoard ? "Скрыть поле (отладка)" : "Открыть всё (отладка)"}
-          </button>
-          {!ident ? (
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => void onToggleReveal()}
+          disabled={busy}
+          className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
+        >
+          {debugBoard ? "Скрыть поле (отладка)" : "Открыть всё (отладка)"}
+        </button>
+        {!finished && !ident ? (
             <button
               type="button"
               onClick={() => void onRestart()}
@@ -353,8 +374,24 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
             >
               Новая игра
             </button>
-          ) : null}
-        </div>
+        ) : null}
+      </div>
+
+      {debugBoard ? (
+        <section className="rounded-xl border border-input bg-card p-3">
+          <p className="text-sm font-semibold text-foreground">Все выданные интервалы</p>
+          {debugIntervals.length > 0 ? (
+            <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs tabular-nums sm:grid-cols-3">
+              {debugIntervals.map((item) => (
+                <p key={`${item.lo}:${item.hi}`}>
+                  {formatInterval(item)} — <span className="font-semibold">{item.count}</span>
+                </p>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-1 text-xs text-muted-foreground">Интервалы ещё не выдавались.</p>
+          )}
+        </section>
       ) : null}
 
       <section className="rounded-xl border border-input bg-card p-3">
