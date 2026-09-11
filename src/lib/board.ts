@@ -21,8 +21,12 @@ export const NEGATIVE_PER_VALUE = 5;
 export const POSITIVE_COUNT = POSITIVE_MAX * POSITIVE_PER_VALUE; // 30
 export const NEGATIVE_COUNT = POSITIVE_MAX * NEGATIVE_PER_VALUE; // 50
 
-/** Доля попыток, в которых разрешена развилка с 3 положительными соседями. */
-const FORK_CHANCE = 0.08;
+/** Вероятность разрешить развилку (клетку с 3 положительными соседями). */
+const FORK_CHANCE = 0.18;
+/** Максимум клеток с 3 положительными соседями в фигуре. */
+export const MAX_FORKS = 5;
+/** Вероятность разрешить примыкание к двум клеткам сразу (замыкание петли). */
+const LOOP_CHANCE = 0.02;
 
 export type Board = number[];
 
