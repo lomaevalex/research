@@ -333,6 +333,7 @@ export function GameBoard() {
                 <tr key={`${h.cycle}-${h.index}-${idx}`} className="border-t border-border">
                   <td className="py-1">{h.cycle}</td>
                   <td className="py-1">{h.cell}</td>
+                  <td className="py-1">{ACTION_LABEL[h.action]}</td>
                   <td className={`py-1 ${h.points >= 0 ? "text-[var(--tile-positive-ink)]" : "text-destructive"}`}>
                     {valueLabel(h.points)}
                   </td>
