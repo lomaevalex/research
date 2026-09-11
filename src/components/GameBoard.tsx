@@ -344,14 +344,16 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
           >
             {debugBoard ? "Скрыть поле (отладка)" : "Открыть всё (отладка)"}
           </button>
-          <button
-            type="button"
-            onClick={() => void onRestart()}
-            disabled={busy}
-            className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
-          >
-            Новая игра
-          </button>
+          {!ident ? (
+            <button
+              type="button"
+              onClick={() => void onRestart()}
+              disabled={busy}
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
+            >
+              Новая игра
+            </button>
+          ) : null}
         </div>
       ) : null}
 
