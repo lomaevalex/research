@@ -83,28 +83,31 @@ export function describeCell(index: number) {
 
 /**
  * Случайный интервал ширины `width`, содержащий `value` и лежащий в −10…10.
- * Позиция выбирается равномерно по ВСЕМУ допустимому диапазону, а затем при
- * необходимости минимально сдвигается, чтобы накрыть значение. Благодаря этому
- * по интервалу почти нельзя угадать знак значения.
+ * Равномерно выбирается один из ВСЕХ допустимых интервалов, содержащих
+ * значение (для ширины 10 и значения 3 это от (−6:3) до (1:10)). Благодаря
+ * этому значение не прилипает к краю интервала.
+ * Если задан `within`, интервал дополнительно обязан целиком входить в него —
+ * так углублённое исследование не выдаёт подсказок за пределами широкого
+ * интервала.
  */
 export function randomInterval(value: number, width: number, within?: Interval): Interval {
-  let loMin = -10;
-  let loMax = 10 - width + 1;
+  const loBound = Math.max(-10, within?.lo ?? -10);
+  const hiBound = Math.min(10, within?.hi ?? 10);
 
-  if (within) {
-    const clampedMin = Math.max(loMin, within.lo);
-    const clampedMax = Math.min(loMax, within.hi - width + 1);
-    if (clampedMin <= clampedMax) {
-      loMin = clampedMin;
-      loMax = clampedMax;
-    }
+  // lo должен удовлетворять: loBound <= lo <= hiBound - width + 1
+  // и lo <= value <= lo + width - 1.
+  const loMin = Math.max(loBound, value - width + 1);
+  const loMax = Math.min(hiBound - width + 1, value);
+
+  if (loMin > loMax) {
+    // Нет интервала, целиком входящего в within и содержащего значение
+    // (теоретически невозможно, т.к. within сам содержит value).
+    // Откат: минимальный интервал вокруг значения в пределах поля.
+    const lo = Math.max(-10, Math.min(value, 10 - width + 1));
+    return { lo, hi: lo + width - 1 };
   }
 
-  let lo = loMin + Math.floor(Math.random() * (loMax - loMin + 1));
-  // Минимальный сдвиг, чтобы интервал содержал значение.
-  if (lo > value) lo = value;
-  else if (lo + width - 1 < value) lo = value - width + 1;
-  lo = Math.max(-10, Math.min(lo, 10 - width + 1));
+  const lo = loMin + Math.floor(Math.random() * (loMax - loMin + 1));
   return { lo, hi: lo + width - 1 };
 }
 

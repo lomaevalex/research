@@ -8,14 +8,14 @@ const STORAGE_KEY = "research_player_id";
 type CellView = Map<number, PublicCell>;
 
 function intervalColor(lo: number, hi: number) {
-  // Околонулевые интервалы (могут быть и плюсом, и минусом) — оттенки жёлтого.
-  const straddlesZero = lo <= 0 && hi >= 0;
+  // Плавная шкала по середине интервала: 0 — жёлтый, в плюс — к зелёному,
+  // в минус — к красному. Насыщенность растёт с удалением середины от нуля.
   const mid = (lo + hi) / 2;
   const t = Math.min(1, Math.abs(mid) / 10);
-  const lightness = 0.95 - 0.12 * t;
-  const chroma = 0.03 + 0.09 * t;
-  const hue = straddlesZero ? 95 : mid >= 0 ? 150 : 25;
-  return `oklch(${lightness.toFixed(3)} ${chroma.toFixed(3)} ${hue})`;
+  const lightness = 0.94 - 0.1 * t;
+  const chroma = 0.04 + 0.1 * t;
+  const hue = mid >= 0 ? 95 + 55 * t : 95 - 70 * t;
+  return `oklch(${lightness.toFixed(3)} ${chroma.toFixed(3)} ${hue.toFixed(1)})`;
 }
 
 function valueLabel(v: number) {
