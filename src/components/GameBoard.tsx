@@ -247,6 +247,8 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
 
                 let label = "";
                 let className = "bg-[var(--tile-closed)] text-[var(--tile-ink-strong)]";
+                // Точные значения — крупные, интервалы — мелкие, чтобы (−10:−1) помещался.
+                let fontClass = "text-[13px] sm:text-base";
                 let style: CSSProperties | undefined;
 
                 if (center) {
@@ -270,8 +272,10 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
                 } else if (cell?.kind === "researched") {
                   label = formatInterval(cell.interval);
                   className = "text-[var(--tile-ink-strong)]";
+                  fontClass = "text-[8px] sm:text-[10px]";
                   style = { backgroundColor: intervalColor(cell.interval.lo, cell.interval.hi) };
                 }
+
 
                 if (developedSet.has(i)) {
                   const parts: string[] = [];
