@@ -16,6 +16,9 @@ import { Route as ApiGameResearchRouteImport } from './routes/api/game/research'
 import { Route as ApiGameRestartRouteImport } from './routes/api/game/restart'
 import { Route as ApiGameRevealRouteImport } from './routes/api/game/reveal'
 import { Route as ApiGameStateRouteImport } from './routes/api/game/state'
+import { Route as ApiHostCreateRouteImport } from './routes/api/host/create'
+import { Route as ApiHostStartRouteImport } from './routes/api/host/start'
+import { Route as ApiHostStateRouteImport } from './routes/api/host/state'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,6 +55,21 @@ const ApiGameStateRoute = ApiGameStateRouteImport.update({
   path: '/api/game/state',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHostCreateRoute = ApiHostCreateRouteImport.update({
+  id: '/api/host/create',
+  path: '/api/host/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHostStartRoute = ApiHostStartRouteImport.update({
+  id: '/api/host/start',
+  path: '/api/host/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHostStateRoute = ApiHostStateRouteImport.update({
+  id: '/api/host/state',
+  path: '/api/host/state',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -61,6 +79,9 @@ export interface FileRoutesByFullPath {
   '/api/game/restart': typeof ApiGameRestartRoute
   '/api/game/reveal': typeof ApiGameRevealRoute
   '/api/game/state': typeof ApiGameStateRoute
+  '/api/host/create': typeof ApiHostCreateRoute
+  '/api/host/start': typeof ApiHostStartRoute
+  '/api/host/state': typeof ApiHostStateRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -70,6 +91,9 @@ export interface FileRoutesByTo {
   '/api/game/restart': typeof ApiGameRestartRoute
   '/api/game/reveal': typeof ApiGameRevealRoute
   '/api/game/state': typeof ApiGameStateRoute
+  '/api/host/create': typeof ApiHostCreateRoute
+  '/api/host/start': typeof ApiHostStartRoute
+  '/api/host/state': typeof ApiHostStateRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -80,6 +104,9 @@ export interface FileRoutesById {
   '/api/game/restart': typeof ApiGameRestartRoute
   '/api/game/reveal': typeof ApiGameRevealRoute
   '/api/game/state': typeof ApiGameStateRoute
+  '/api/host/create': typeof ApiHostCreateRoute
+  '/api/host/start': typeof ApiHostStartRoute
+  '/api/host/state': typeof ApiHostStateRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -91,6 +118,9 @@ export interface FileRouteTypes {
     | '/api/game/restart'
     | '/api/game/reveal'
     | '/api/game/state'
+    | '/api/host/create'
+    | '/api/host/start'
+    | '/api/host/state'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -100,6 +130,9 @@ export interface FileRouteTypes {
     | '/api/game/restart'
     | '/api/game/reveal'
     | '/api/game/state'
+    | '/api/host/create'
+    | '/api/host/start'
+    | '/api/host/state'
   id:
     | '__root__'
     | '/'
@@ -109,6 +142,9 @@ export interface FileRouteTypes {
     | '/api/game/restart'
     | '/api/game/reveal'
     | '/api/game/state'
+    | '/api/host/create'
+    | '/api/host/start'
+    | '/api/host/state'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -119,6 +155,9 @@ export interface RootRouteChildren {
   ApiGameRestartRoute: typeof ApiGameRestartRoute
   ApiGameRevealRoute: typeof ApiGameRevealRoute
   ApiGameStateRoute: typeof ApiGameStateRoute
+  ApiHostCreateRoute: typeof ApiHostCreateRoute
+  ApiHostStartRoute: typeof ApiHostStartRoute
+  ApiHostStateRoute: typeof ApiHostStateRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -172,6 +211,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGameStateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/host/create': {
+      id: '/api/host/create'
+      path: '/api/host/create'
+      fullPath: '/api/host/create'
+      preLoaderRoute: typeof ApiHostCreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/host/start': {
+      id: '/api/host/start'
+      path: '/api/host/start'
+      fullPath: '/api/host/start'
+      preLoaderRoute: typeof ApiHostStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/host/state': {
+      id: '/api/host/state'
+      path: '/api/host/state'
+      fullPath: '/api/host/state'
+      preLoaderRoute: typeof ApiHostStateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -183,6 +243,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGameRestartRoute: ApiGameRestartRoute,
   ApiGameRevealRoute: ApiGameRevealRoute,
   ApiGameStateRoute: ApiGameStateRoute,
+  ApiHostCreateRoute: ApiHostCreateRoute,
+  ApiHostStartRoute: ApiHostStartRoute,
+  ApiHostStateRoute: ApiHostStateRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
