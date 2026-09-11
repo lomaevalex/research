@@ -117,8 +117,7 @@ function Host() {
           setError(res.error);
           if (res.error.includes("не найдена")) {
             localStorage.removeItem(STORAGE_KEY);
-            setCode(null);
-            setHostToken(null);
+            window.location.reload();
           }
           return;
         }
