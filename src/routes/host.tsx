@@ -76,7 +76,7 @@ function Host() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const [form, setForm] = useState({ researchMoves: 2, developmentMoves: 1, gameLength: 25 });
+  const [form, setForm] = useState({ researchMoves: 3, developmentMoves: 1, gameLength: 20 });
   const restored = useRef(false);
 
   useEffect(() => {
@@ -205,7 +205,7 @@ function Host() {
           <header className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h1 className="text-3xl font-bold tracking-tight text-foreground">Игра {code}</h1>
-              <p className="text-sm text-muted-foreground">Версия 4 · ожидание игроков</p>
+              <p className="text-sm text-muted-foreground">Версия 4.1 · ожидание игроков</p>
             </div>
             <button
               type="button"
@@ -270,7 +270,7 @@ function Host() {
             Игра {code} · {players.length} игроков
           </h1>
           <p className="text-xs text-muted-foreground">
-            Версия 4 · циклов {gameLength} · исследований {view.config.researchMoves} · разработок{" "}
+            Версия 4.1 · циклов {gameLength} · исследований {view.config.researchMoves} · разработок{" "}
             {view.config.developmentMoves}
           </p>
         </div>

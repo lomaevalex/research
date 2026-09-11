@@ -7,9 +7,9 @@ import { createSession, type Session } from "./game-store";
 import { DEFAULT_CONFIG, type GameConfig, type Phase } from "./game";
 
 export const HOST_DEFAULT_CONFIG: GameConfig = {
-  researchMoves: 2,
+  researchMoves: 3,
   developmentMoves: 1,
-  gameLength: 25,
+  gameLength: 20,
 };
 
 export type Player = {
