@@ -212,8 +212,9 @@ export function GameBoard() {
                   className = "bg-[var(--tile-center)] text-[var(--tile-ink-strong)]";
                 } else if (cell?.kind === "developed") {
                   label = valueLabel(cell.value);
-                  className =
-                    cell.value > 0
+                  className = cell.removed
+                    ? "bg-[var(--tile-removed)] text-[var(--tile-removed-ink)]"
+                    : cell.value > 0
                       ? "bg-[var(--tile-positive)] text-[var(--tile-ink-strong)]"
                       : "bg-[var(--tile-negative)] text-[var(--tile-ink-strong)]";
                 } else if (revealedBoard) {
