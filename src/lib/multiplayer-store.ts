@@ -26,6 +26,7 @@ export type HostSession = {
   hostToken: string;
   config: GameConfig;
   started: boolean;
+  summary: boolean;
   createdAt: number;
   players: Map<string, Player>;
 };
@@ -84,6 +85,7 @@ export function createHostSession(config?: Partial<GameConfig>): HostSession {
     hostToken: randomToken("h"),
     config: merged,
     started: false,
+    summary: false,
     createdAt: Date.now(),
     players: new Map(),
   };
@@ -109,11 +111,22 @@ export function updateHostConfig(session: HostSession, config: Partial<GameConfi
   const error = validateHostConfig(merged);
   if (error) throw new HostError(error);
   session.config = merged;
+  for (const player of session.players.values()) {
+    player.game.config = { ...merged };
+  }
 }
 
 export function startHostSession(session: HostSession): void {
   if (session.players.size === 0) throw new HostError("Пока нет ни одного игрока");
+  for (const player of session.players.values()) {
+    player.game.config = { ...session.config };
+  }
   session.started = true;
+}
+
+export function finishHostSession(session: HostSession): void {
+  if (!session.started) throw new HostError("Игра ещё не началась");
+  session.summary = true;
 }
 
 function uniqueDisplayName(session: HostSession, rawName: string): string {
@@ -168,9 +181,38 @@ export type PlayerSummary = {
   score: number;
   cycle: number;
   finished: boolean;
+  completedCycles: number;
   /** По одной записи на завершённый цикл, индекс = номер цикла − 1. */
   cycles: (CycleCell | null)[];
 };
+
+export type FinalPlayerSummary = {
+  id: string;
+  rank: number;
+  name: string;
+  score: number;
+  completedCycles: number;
+  avgPerCompletedCycle: number | null;
+};
+
+function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[mid] ?? null;
+  const left = sorted[mid - 1];
+  const right = sorted[mid];
+  if (left === undefined || right === undefined) return null;
+  return (left + right) / 2;
+}
+
+function worstQuartileMean(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const take = Math.max(1, Math.ceil(sorted.length * 0.25));
+  const worst = sorted.slice(0, take);
+  return worst.reduce((sum, value) => sum + value, 0) / worst.length;
+}
 
 /** Публичное состояние для экрана ведущего: без скрытых значений полей. */
 export function hostView(session: HostSession) {
@@ -189,15 +231,32 @@ export function hostView(session: HostSession) {
         const done = finished || p.game.cycle > c;
         if (done) cycles[c - 1] = { points, total };
       }
+      const completedCycles = cycles.filter(Boolean).length;
       return {
         id: p.publicId,
         name: p.displayName,
         score: p.game.score,
         cycle: currentCycle,
         finished,
+        completedCycles,
         cycles,
       };
     });
+  const allFinished = players.length > 0 && players.every((p) => p.finished);
+  const scoreValues = players.map((p) => p.score);
+  const ranks = [...new Set(scoreValues)].sort((a, b) => b - a);
+  const ranked = players
+    .map<FinalPlayerSummary>((p) => ({
+      id: p.id,
+      rank: Math.max(1, ranks.indexOf(p.score) + 1),
+      name: p.name,
+      score: p.score,
+      completedCycles: p.completedCycles,
+      avgPerCompletedCycle: p.completedCycles > 0 ? p.score / p.completedCycles : null,
+    }))
+    .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, "ru"));
+  const cutoffScore = ranked[9]?.score;
+  const top = cutoffScore === undefined ? ranked : ranked.filter((p, i) => i < 10 || p.score === cutoffScore);
 
   return {
     code: session.code,
@@ -205,5 +264,13 @@ export function hostView(session: HostSession) {
     started: session.started,
     playerCount: players.length,
     players,
+    summary: {
+      visible: session.summary || (session.started && allFinished),
+      allFinished,
+      playerCount: players.length,
+      scoreMedian: median(scoreValues),
+      scoreWorstQuartileMean: worstQuartileMean(scoreValues),
+      top,
+    },
   };
 }
