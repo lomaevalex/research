@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CartesianGrid,
@@ -19,7 +19,16 @@ type PlayerSummary = {
   score: number;
   cycle: number;
   finished: boolean;
+  completedCycles: number;
   cycles: (CycleCell | null)[];
+};
+type FinalPlayerSummary = {
+  id: string;
+  rank: number;
+  name: string;
+  score: number;
+  completedCycles: number;
+  avgPerCompletedCycle: number | null;
 };
 type HostView = {
   code: string;
@@ -27,6 +36,14 @@ type HostView = {
   started: boolean;
   playerCount: number;
   players: PlayerSummary[];
+  summary?: {
+    visible: boolean;
+    allFinished: boolean;
+    playerCount: number;
+    scoreMedian: number | null;
+    scoreWorstQuartileMean: number | null;
+    top: FinalPlayerSummary[];
+  };
   hostToken?: string;
   error?: string;
 };
@@ -164,6 +181,18 @@ function Host() {
     setBusy(false);
   }, [code, hostToken]);
 
+  const onFinish = useCallback(async () => {
+    if (!code || !hostToken) return;
+    setBusy(true);
+    const res = await post<HostView>("/api/host/finish", { code, hostToken });
+    if (res.error) setError(res.error);
+    else {
+      setError(null);
+      setView(res);
+    }
+    setBusy(false);
+  }, [code, hostToken]);
+
   const onNewSession = () => {
     localStorage.removeItem(STORAGE_KEY);
     void navigate({ to: "/" });
@@ -177,6 +206,8 @@ function Host() {
 
   const gameLength = view?.config.gameLength ?? form.gameLength;
   const players = view?.players ?? [];
+  const summary = view?.summary;
+  const showSummary = Boolean(summary?.visible);
 
   const chartData = useMemo(() => {
     return Array.from({ length: gameLength }, (_, i) => {
@@ -212,7 +243,7 @@ function Host() {
               onClick={onNewSession}
               className="h-10 rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
             >
-              Новая сессия
+              ← К выбору режима
             </button>
           </header>
 
@@ -274,14 +305,26 @@ function Host() {
             {view.config.developmentMoves}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onNewSession}
-          className="h-9 rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
-        >
-          Новая сессия
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void onFinish()}
+            disabled={busy || showSummary || players.length === 0}
+            className="h-9 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            {showSummary ? "Итоги подведены" : "Подвести итоги"}
+          </button>
+          <button
+            type="button"
+            onClick={onNewSession}
+            className="h-9 rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
+          >
+            ← К выбору режима
+          </button>
+        </div>
       </header>
+
+      {summary?.visible ? <FinalSummary summary={summary} /> : null}
 
       <section className="rounded-xl border border-input bg-card p-3">
         <div className="h-[38vh] min-h-[240px] w-full">
@@ -410,6 +453,73 @@ function Host() {
         </a>
       </section>
     </main>
+  );
+}
+
+function formatMetric(value: number | null, digits = 0) {
+  if (value === null || !Number.isFinite(value)) return "—";
+  return value.toFixed(digits);
+}
+
+function FinalSummary({ summary }: { summary: NonNullable<HostView["summary"]> }) {
+  return (
+    <section className="mb-4 overflow-auto rounded-xl border border-input bg-card">
+      <div className="border-b border-input px-4 py-3">
+        <p className="text-sm font-semibold text-foreground">Финальные итоги игры</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {summary.allFinished ? "Все игроки завершили игру." : "Итоги по текущему состоянию игроков."}
+        </p>
+      </div>
+      <div className="grid gap-2 border-b border-input px-4 py-3 text-sm sm:grid-cols-3">
+        <div>
+          <p className="text-xs text-muted-foreground">Игроков</p>
+          <p className="text-lg font-bold tabular-nums text-foreground">{summary.playerCount}</p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Медиана очков</p>
+          <p className="text-lg font-bold tabular-nums text-foreground">{formatMetric(summary.scoreMedian, 1)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Среднее нижней четверти</p>
+          <p className="text-lg font-bold tabular-nums text-foreground">
+            {formatMetric(summary.scoreWorstQuartileMean, 1)}
+          </p>
+        </div>
+      </div>
+      <table className="w-full text-left text-sm">
+        <thead className="text-xs text-muted-foreground">
+          <tr className="border-b border-input">
+            <th className="px-4 py-2 font-medium">Место</th>
+            <th className="px-4 py-2 font-medium">Игрок</th>
+            <th className="px-4 py-2 text-right font-medium">Очки</th>
+            <th className="px-4 py-2 text-right font-medium">Очки/цикл</th>
+            <th className="px-4 py-2 text-right font-medium">Циклов</th>
+          </tr>
+        </thead>
+        <tbody>
+          {summary.top.map((player) => (
+            <tr key={player.id} className="border-b border-input/50">
+              <td className="px-4 py-2 font-semibold tabular-nums text-foreground">{player.rank}</td>
+              <td className="px-4 py-2 font-semibold text-foreground">{player.name}</td>
+              <td className="px-4 py-2 text-right font-bold tabular-nums text-foreground">{player.score}</td>
+              <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">
+                {formatMetric(player.avgPerCompletedCycle, 2)}
+              </td>
+              <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">
+                {player.completedCycles}
+              </td>
+            </tr>
+          ))}
+          {summary.top.length === 0 ? (
+            <tr>
+              <td colSpan={5} className="px-4 py-4 text-sm text-muted-foreground">
+                Результатов пока нет.
+              </td>
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+    </section>
   );
 }
 
