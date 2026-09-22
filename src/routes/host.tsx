@@ -1,4 +1,4 @@
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CartesianGrid,
@@ -172,14 +172,14 @@ function Host() {
   const onStart = useCallback(async () => {
     if (!code || !hostToken) return;
     setBusy(true);
-    const res = await post<HostView>("/api/host/start", { code, hostToken });
+    const res = await post<HostView>("/api/host/start", { code, hostToken, config: form });
     if (res.error) setError(res.error);
     else {
       setError(null);
       setView(res);
     }
     setBusy(false);
-  }, [code, hostToken]);
+  }, [code, hostToken, form]);
 
   const onFinish = useCallback(async () => {
     if (!code || !hostToken) return;
