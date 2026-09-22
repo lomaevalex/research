@@ -1,5 +1,18 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 
+const MODES = [
+  {
+    to: "/solo" as const,
+    title: "Одиночная тренировка",
+    text: "Играйте сами: 3 исследования и 1 разработка в цикле, 20 циклов.",
+  },
+  {
+    to: "/host" as const,
+    title: "Игра с ведущим",
+    text: "Панель ведущего: QR для входа, общая таблица и график очков.",
+  },
+];
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
@@ -24,38 +37,39 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   return (
-    <main className="min-h-screen bg-background px-4 py-10">
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-        <header className="space-y-1">
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Hypothesis Research</h1>
-          <p className="text-sm text-muted-foreground">
-            Исследуйте поле гипотез, релизьте лучшие и набирайте очки
-          </p>
-        </header>
-
-        <Link
-          to="/solo"
-          className="rounded-2xl border-2 border-amber-300 bg-amber-50/40 p-5 transition-colors hover:bg-amber-50"
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <div className="w-full max-w-lg">
+        <a
+          href="https://productgamer.ru"
+          className="text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
-          <p className="text-lg font-bold text-foreground">Одиночная тренировка</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Играйте сами: 3 исследования и 1 разработка в цикле, 20 циклов.
-          </p>
-        </Link>
-
-        <Link
-          to="/host"
-          className="rounded-2xl border-2 border-sky-400 bg-sky-50/40 p-5 transition-colors hover:bg-sky-50"
-        >
-          <p className="text-lg font-bold text-foreground">Игра с ведущим</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Создайте сессию, покажите QR-код, следите за таблицей и графиком игроков.
-          </p>
-        </Link>
-
-        <p className="text-xs text-muted-foreground">
-          Игрокам отдельная ссылка не нужна — они заходят по QR-коду с экрана ведущего.
+          ← Product Gamer
+        </a>
+        <p className="mt-2 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
+          Hypothesis Research
         </p>
+        <h1 className="mt-3 text-4xl font-bold tracking-tight text-foreground">Выберите режим</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Игра про исследование и релиз продуктовых гипотез на поле 9×9.
+        </p>
+
+        <nav className="mt-8 flex flex-col gap-3">
+          {MODES.map((mode) => (
+            <Link
+              key={mode.to}
+              to={mode.to}
+              className="group rounded-xl border border-input bg-card p-5 transition-colors hover:border-primary hover:bg-accent"
+            >
+              <span className="flex items-center justify-between gap-4">
+                <span className="text-lg font-semibold text-foreground">{mode.title}</span>
+                <span className="text-muted-foreground transition-transform group-hover:translate-x-1">
+                  →
+                </span>
+              </span>
+              <span className="mt-1 block text-sm text-muted-foreground">{mode.text}</span>
+            </Link>
+          ))}
+        </nav>
       </div>
     </main>
   );
