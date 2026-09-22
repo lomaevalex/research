@@ -20,6 +20,7 @@ import { Route as ApiGameRestartRouteImport } from './routes/api/game/restart'
 import { Route as ApiGameRevealRouteImport } from './routes/api/game/reveal'
 import { Route as ApiGameStateRouteImport } from './routes/api/game/state'
 import { Route as ApiHostCreateRouteImport } from './routes/api/host/create'
+import { Route as ApiHostFinishRouteImport } from './routes/api/host/finish'
 import { Route as ApiHostStartRouteImport } from './routes/api/host/start'
 import { Route as ApiHostStateRouteImport } from './routes/api/host/state'
 import { Route as ApiPlayerJoinRouteImport } from './routes/api/player/join'
@@ -82,6 +83,11 @@ const ApiHostCreateRoute = ApiHostCreateRouteImport.update({
   path: '/api/host/create',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHostFinishRoute = ApiHostFinishRouteImport.update({
+  id: '/api/host/finish',
+  path: '/api/host/finish',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHostStartRoute = ApiHostStartRouteImport.update({
   id: '/api/host/start',
   path: '/api/host/start',
@@ -125,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/api/game/reveal': typeof ApiGameRevealRoute
   '/api/game/state': typeof ApiGameStateRoute
   '/api/host/create': typeof ApiHostCreateRoute
+  '/api/host/finish': typeof ApiHostFinishRoute
   '/api/host/start': typeof ApiHostStartRoute
   '/api/host/state': typeof ApiHostStateRoute
   '/api/player/join': typeof ApiPlayerJoinRoute
@@ -144,6 +151,7 @@ export interface FileRoutesByTo {
   '/api/game/reveal': typeof ApiGameRevealRoute
   '/api/game/state': typeof ApiGameStateRoute
   '/api/host/create': typeof ApiHostCreateRoute
+  '/api/host/finish': typeof ApiHostFinishRoute
   '/api/host/start': typeof ApiHostStartRoute
   '/api/host/state': typeof ApiHostStateRoute
   '/api/player/join': typeof ApiPlayerJoinRoute
@@ -164,6 +172,7 @@ export interface FileRoutesById {
   '/api/game/reveal': typeof ApiGameRevealRoute
   '/api/game/state': typeof ApiGameStateRoute
   '/api/host/create': typeof ApiHostCreateRoute
+  '/api/host/finish': typeof ApiHostFinishRoute
   '/api/host/start': typeof ApiHostStartRoute
   '/api/host/state': typeof ApiHostStateRoute
   '/api/player/join': typeof ApiPlayerJoinRoute
@@ -185,6 +194,7 @@ export interface FileRouteTypes {
     | '/api/game/reveal'
     | '/api/game/state'
     | '/api/host/create'
+    | '/api/host/finish'
     | '/api/host/start'
     | '/api/host/state'
     | '/api/player/join'
@@ -204,6 +214,7 @@ export interface FileRouteTypes {
     | '/api/game/reveal'
     | '/api/game/state'
     | '/api/host/create'
+    | '/api/host/finish'
     | '/api/host/start'
     | '/api/host/state'
     | '/api/player/join'
@@ -223,6 +234,7 @@ export interface FileRouteTypes {
     | '/api/game/reveal'
     | '/api/game/state'
     | '/api/host/create'
+    | '/api/host/finish'
     | '/api/host/start'
     | '/api/host/state'
     | '/api/player/join'
@@ -243,6 +255,7 @@ export interface RootRouteChildren {
   ApiGameRevealRoute: typeof ApiGameRevealRoute
   ApiGameStateRoute: typeof ApiGameStateRoute
   ApiHostCreateRoute: typeof ApiHostCreateRoute
+  ApiHostFinishRoute: typeof ApiHostFinishRoute
   ApiHostStartRoute: typeof ApiHostStartRoute
   ApiHostStateRoute: typeof ApiHostStateRoute
   ApiPlayerJoinRoute: typeof ApiPlayerJoinRoute
@@ -330,6 +343,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHostCreateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/host/finish': {
+      id: '/api/host/finish'
+      path: '/api/host/finish'
+      fullPath: '/api/host/finish'
+      preLoaderRoute: typeof ApiHostFinishRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/host/start': {
       id: '/api/host/start'
       path: '/api/host/start'
@@ -387,6 +407,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGameRevealRoute: ApiGameRevealRoute,
   ApiGameStateRoute: ApiGameStateRoute,
   ApiHostCreateRoute: ApiHostCreateRoute,
+  ApiHostFinishRoute: ApiHostFinishRoute,
   ApiHostStartRoute: ApiHostStartRoute,
   ApiHostStateRoute: ApiHostStateRoute,
   ApiPlayerJoinRoute: ApiPlayerJoinRoute,
