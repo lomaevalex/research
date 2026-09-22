@@ -42,6 +42,8 @@ type HostView = {
     playerCount: number;
     scoreMedian: number | null;
     scoreWorstQuartileMean: number | null;
+    avgPerCompletedCycleMedian: number | null;
+    avgPerCompletedCycleWorstQuartileMean: number | null;
     top: FinalPlayerSummary[];
   };
   hostToken?: string;
@@ -324,8 +326,6 @@ function Host() {
         </div>
       </header>
 
-      {summary?.visible ? <FinalSummary summary={summary} /> : null}
-
       <section className="rounded-xl border border-input bg-card p-3">
         <div className="h-[38vh] min-h-[240px] w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -372,6 +372,8 @@ function Host() {
           ))}
         </div>
       </section>
+
+      {summary?.visible ? <FinalSummary summary={summary} /> : null}
 
       <section className="mt-4 w-full overflow-x-auto rounded-xl border border-input bg-card">
         <table className="w-full min-w-max border-collapse text-xs tabular-nums">
@@ -463,28 +465,12 @@ function formatMetric(value: number | null, digits = 0) {
 
 function FinalSummary({ summary }: { summary: NonNullable<HostView["summary"]> }) {
   return (
-    <section className="mb-4 overflow-auto rounded-xl border border-input bg-card">
+    <section className="mt-4 overflow-auto rounded-xl border border-input bg-card">
       <div className="border-b border-input px-4 py-3">
         <p className="text-sm font-semibold text-foreground">Финальные итоги игры</p>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {summary.allFinished ? "Все игроки завершили игру." : "Итоги по текущему состоянию игроков."}
         </p>
-      </div>
-      <div className="grid gap-2 border-b border-input px-4 py-3 text-sm sm:grid-cols-3">
-        <div>
-          <p className="text-xs text-muted-foreground">Игроков</p>
-          <p className="text-lg font-bold tabular-nums text-foreground">{summary.playerCount}</p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">Медиана очков</p>
-          <p className="text-lg font-bold tabular-nums text-foreground">{formatMetric(summary.scoreMedian, 1)}</p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">Среднее нижней четверти</p>
-          <p className="text-lg font-bold tabular-nums text-foreground">
-            {formatMetric(summary.scoreWorstQuartileMean, 1)}
-          </p>
-        </div>
       </div>
       <table className="w-full text-left text-sm">
         <thead className="text-xs text-muted-foreground">
@@ -493,7 +479,6 @@ function FinalSummary({ summary }: { summary: NonNullable<HostView["summary"]> }
             <th className="px-4 py-2 font-medium">Игрок</th>
             <th className="px-4 py-2 text-right font-medium">Очки</th>
             <th className="px-4 py-2 text-right font-medium">Очки/цикл</th>
-            <th className="px-4 py-2 text-right font-medium">Циклов</th>
           </tr>
         </thead>
         <tbody>
@@ -501,18 +486,27 @@ function FinalSummary({ summary }: { summary: NonNullable<HostView["summary"]> }
             <tr key={player.id} className="border-b border-input/50">
               <td className="px-4 py-2 font-semibold tabular-nums text-foreground">{player.rank}</td>
               <td className="px-4 py-2 font-semibold text-foreground">{player.name}</td>
-              <td className="px-4 py-2 text-right font-bold tabular-nums text-foreground">{player.score}</td>
-              <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">
-                {formatMetric(player.avgPerCompletedCycle, 2)}
+              <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
+                <MetricComparison
+                  player={player.score}
+                  median={summary.scoreMedian}
+                  lowerQuartile={summary.scoreWorstQuartileMean}
+                  digits={1}
+                />
               </td>
-              <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">
-                {player.completedCycles}
+              <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
+                <MetricComparison
+                  player={player.avgPerCompletedCycle}
+                  median={summary.avgPerCompletedCycleMedian}
+                  lowerQuartile={summary.avgPerCompletedCycleWorstQuartileMean}
+                  digits={2}
+                />
               </td>
             </tr>
           ))}
           {summary.top.length === 0 ? (
             <tr>
-              <td colSpan={5} className="px-4 py-4 text-sm text-muted-foreground">
+              <td colSpan={4} className="px-4 py-4 text-sm text-muted-foreground">
                 Результатов пока нет.
               </td>
             </tr>
@@ -520,6 +514,26 @@ function FinalSummary({ summary }: { summary: NonNullable<HostView["summary"]> }
         </tbody>
       </table>
     </section>
+  );
+}
+
+function MetricComparison({
+  player,
+  median,
+  lowerQuartile,
+  digits,
+}: {
+  player: number | null;
+  median: number | null;
+  lowerQuartile: number | null;
+  digits: number;
+}) {
+  return (
+    <span aria-label="Игрок / медиана / среднее нижней четверти">
+      <strong className="text-emerald-700">{formatMetric(player, digits)}</strong>
+      <span className="text-foreground"> / {formatMetric(median, digits)} / </span>
+      <span className="font-semibold text-destructive">{formatMetric(lowerQuartile, digits)}</span>
+    </span>
   );
 }
 

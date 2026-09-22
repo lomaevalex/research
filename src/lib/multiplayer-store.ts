@@ -257,6 +257,9 @@ export function hostView(session: HostSession) {
     .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, "ru"));
   const cutoffScore = ranked[9]?.score;
   const top = cutoffScore === undefined ? ranked : ranked.filter((p, i) => i < 10 || p.score === cutoffScore);
+  const averageValues = ranked.flatMap((p) =>
+    p.avgPerCompletedCycle === null ? [] : [p.avgPerCompletedCycle],
+  );
 
   return {
     code: session.code,
@@ -270,6 +273,8 @@ export function hostView(session: HostSession) {
       playerCount: players.length,
       scoreMedian: median(scoreValues),
       scoreWorstQuartileMean: worstQuartileMean(scoreValues),
+      avgPerCompletedCycleMedian: median(averageValues),
+      avgPerCompletedCycleWorstQuartileMean: worstQuartileMean(averageValues),
       top,
     },
   };
