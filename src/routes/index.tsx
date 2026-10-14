@@ -70,6 +70,8 @@ function Index() {
             </Link>
           ))}
         </nav>
+
+        <footer className="mt-10 text-xs text-muted-foreground">Hypothesis Research v2.0</footer>
       </div>
     </main>
   );
