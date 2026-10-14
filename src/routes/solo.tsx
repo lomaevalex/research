@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { GameBoard } from "@/components/GameBoard";
+import { HowToPlay } from "@/components/HowToPlay";
 
 export const Route = createFileRoute("/solo")({
   head: () => ({
@@ -28,18 +29,20 @@ function Solo() {
   return (
     <main className="min-h-screen bg-background px-1 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
-        <header className="space-y-1 px-2">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Одиночная тренировка
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            <Link to="/" className="underline">
-              На главную
+        <header className="flex items-start justify-between gap-3 px-2">
+          <div className="space-y-1">
+            <Link to="/" className="text-xs text-muted-foreground transition-colors hover:text-foreground">
+              ← На главную
             </Link>
-          </p>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              Одиночная тренировка
+            </h1>
+          </div>
+          <HowToPlay />
         </header>
 
-        <GameBoard />
+        <GameBoard debug />
+        <footer className="px-2 text-xs text-muted-foreground">Research 2.0</footer>
       </div>
     </main>
   );

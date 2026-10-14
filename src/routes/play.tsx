@@ -1,18 +1,16 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { GameBoard } from "@/components/GameBoard";
-
-type JoinResponse = {
-  token?: string;
-  displayName?: string;
-  started?: boolean;
-  error?: string;
-};
+import { HowToPlay } from "@/components/HowToPlay";
+import { getRoomStatus, jitter, joinRoom, reportProgress } from "@/lib/api";
+import type { GameConfig } from "@/lib/game";
+import type { Session } from "@/lib/game-store";
+import { cycleScores, isFinished } from "@/lib/local-game";
 
 export const Route = createFileRoute("/play")({
   validateSearch: (search: Record<string, unknown>) => ({
-    s: typeof search["s"] === "string" ? search["s"].toUpperCase() : "",
+    room: typeof search["room"] === "string" ? search["room"].toUpperCase() : "",
   }),
   head: () => ({
     meta: [
@@ -33,108 +31,143 @@ export const Route = createFileRoute("/play")({
   component: Play,
 });
 
-async function post<T>(url: string, body: unknown): Promise<T & { error?: string }> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return (await res.json()) as T & { error?: string };
-}
+type Phase = "lobby" | "playing" | "finished";
+type Identity = { token: string; name: string };
+type Status = { phase: Phase; version: number; config: GameConfig; rank: number | null; known: number; total: number | null };
 
 function Play() {
-  const navigate = useNavigate();
-  const { s } = Route.useSearch();
-  const [code, setCode] = useState(s);
-  const [codeInput, setCodeInput] = useState("");
+  const { room } = Route.useSearch();
+  if (!room) {
+    return (
+      <Shell title="Отсканируйте QR-код ведущего">
+        <p className="text-sm text-muted-foreground">
+          Чтобы войти в игру, откройте ссылку или QR-код с экрана ведущего.
+        </p>
+        <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
+          ← На главную
+        </Link>
+      </Shell>
+    );
+  }
+  return <PlayRoom room={room} />;
+}
+
+function PlayRoom({ room }: { room: string }) {
+  const playerKey = `research-player-${room}`;
+  const stateKey = `research-state-${room}`;
+  const [ident, setIdent] = useState<Identity | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [name, setName] = useState("");
-  const [token, setToken] = useState<string | null>(null);
-  const [displayName, setDisplayName] = useState<string | null>(null);
-  const [started, setStarted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const restored = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [lost, setLost] = useState(false);
+  const [mine, setMine] = useState<{ score: number; cycle: number; done: boolean } | null>(null);
+  const [metricsOpen, setMetricsOpen] = useState(true);
+  const [pollNonce, setPollNonce] = useState(0);
+  const lastReport = useRef("");
 
-  const storageKey = code ? `research_mp_${code}` : null;
-
-  // Восстановление игрока после перезагрузки телефона.
   useEffect(() => {
-    if (!storageKey || restored.current) return;
-    restored.current = true;
-    const saved = localStorage.getItem(storageKey);
-    if (!saved) return;
-    void post<JoinResponse>("/api/player/join", { code, token: saved }).then((res) => {
-      if (res.error || !res.token) {
-        localStorage.removeItem(storageKey);
+    try {
+      const saved = JSON.parse(localStorage.getItem(playerKey) ?? "null") as Identity | null;
+      if (saved?.token) setIdent(saved);
+    } catch {
+      /* ignore */
+    }
+    setLoaded(true);
+  }, [playerKey]);
+
+  // Опрос статуса: лобби 2–2.5 с, игра 4–5 с, с jitter.
+  useEffect(() => {
+    if (!ident || lost) return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const tickFn = async () => {
+      const res = await getRoomStatus(room, ident.token, { onOffline: setOffline });
+      if (stop) return;
+      if (res.ok) {
+        setOffline(false);
+        setStatus(res.data as Status);
+      } else if (res.lost) {
+        setLost(true);
         return;
       }
-      setToken(res.token);
-      setDisplayName(res.displayName ?? null);
-      setStarted(Boolean(res.started));
-    });
-  }, [storageKey, code]);
+      const playing = res.ok && res.data.phase !== "lobby";
+      timer = setTimeout(tickFn, playing ? jitter(4500, 500) : jitter(2250, 400));
+    };
+    void tickFn();
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [ident, room, lost, pollNonce]);
 
-  // Ожидание старта: опрос сервера раз в 1500 мс.
-  useEffect(() => {
-    if (!token || !code || started) return;
-    const id = setInterval(() => {
-      void post<JoinResponse>("/api/player/state", { code, token }).then((res) => {
-        if (res.started) setStarted(true);
-      });
-    }, 1500);
-    return () => clearInterval(id);
-  }, [token, code, started]);
-
-  const onJoin = useCallback(async () => {
-    if (!code || busy) return;
+  const onJoin = async () => {
+    if (busy) return;
     setBusy(true);
     setError(null);
-    const res = await post<JoinResponse>("/api/player/join", { code, name });
-    if (res.error || !res.token) {
-      setError(res.error ?? "Не удалось войти в игру");
+    const res = await joinRoom(room, name);
+    if (res.ok) {
+      const id = { token: res.data.token, name: res.data.name };
+      localStorage.setItem(playerKey, JSON.stringify(id));
+      setIdent(id);
     } else {
-      localStorage.setItem(`research_mp_${code}`, res.token);
-      setToken(res.token);
-      setDisplayName(res.displayName ?? null);
-      setStarted(Boolean(res.started));
+      setError(res.status === 404 ? "Комната не найдена" : res.error);
     }
     setBusy(false);
-  }, [code, name, busy]);
+  };
 
-  const onExit = useCallback(() => {
-    if (storageKey) localStorage.removeItem(storageKey);
-    setToken(null);
-    setDisplayName(null);
-    setStarted(false);
-    void navigate({ to: "/" });
-  }, [navigate, storageKey]);
+  const onChange = useCallback(
+    (s: Session) => {
+      const scores = cycleScores(s);
+      const done = isFinished(s);
+      setMine({ score: s.score, cycle: Math.min(s.cycle, s.config.gameLength), done });
+      if (!ident) return;
+      const key = `${scores.join(",")}|${done}`;
+      if (key === lastReport.current) return;
+      lastReport.current = key;
+      void reportProgress(room, ident.token, { cycleScores: scores, finished: done }, { onOffline: setOffline }).then(
+        (res) => {
+          if (res.ok) {
+            setStatus((prev) => (prev ? { ...prev, ...res.data } : prev));
+            setPollNonce((n) => n + 1);
+          }
+        },
+      );
+    },
+    [ident, room],
+  );
 
-  if (!code) {
+  if (!loaded) return <Shell title="Загрузка…" />;
+
+  if (lost) {
     return (
-      <Shell title="Вход в игру">
-        <p className="text-sm text-muted-foreground">Введите код игры с экрана ведущего.</p>
-        <input
-          value={codeInput}
-          onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-          placeholder="Например, K7T4M"
-          className="h-12 w-full rounded-lg border border-input bg-card px-3 text-lg font-bold tracking-widest"
-        />
+      <Shell title="Связь потеряна">
+        <p className="text-sm text-muted-foreground">
+          Сервер долго не отвечает. Ваш прогресс сохранён на телефоне.
+        </p>
         <button
           type="button"
-          onClick={() => setCode(codeInput.trim())}
-          disabled={codeInput.trim().length < 3}
-          className="h-12 w-full rounded-lg bg-primary text-base font-bold text-primary-foreground disabled:opacity-50"
+          onClick={() => {
+            setLost(false);
+            setOffline(false);
+          }}
+          className="h-12 w-full rounded-lg bg-primary text-base font-bold text-primary-foreground"
         >
-          Продолжить
+          Переподключиться
         </button>
+        <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
+          ← На главную
+        </Link>
       </Shell>
     );
   }
 
-  if (!token) {
+  if (!ident) {
     return (
       <Shell title="Вход в игру">
-        <p className="text-sm text-muted-foreground">Игра {code}. Как вас зовут?</p>
+        <p className="text-sm text-muted-foreground">Комната {room}. Как вас зовут?</p>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -151,48 +184,106 @@ function Play() {
           Присоединиться
         </button>
         {error ? <p className="text-sm font-semibold text-destructive">{error}</p> : null}
+        <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
+          ← На главную
+        </Link>
       </Shell>
     );
   }
 
-  if (!started) {
+  if (!status || status.phase === "lobby") {
     return (
       <Shell title="Ждём старта">
         <p className="text-sm text-muted-foreground">
-          Вы вошли как <span className="font-semibold text-foreground">{displayName}</span>. Ведущий
-          скоро запустит игру — эта страница обновится сама.
+          Вы вошли как <span className="font-semibold text-foreground">{ident.name}</span>. Ведущий скоро
+          запустит игру — страница обновится сама.
         </p>
         <div className="h-2 w-full animate-pulse rounded-full bg-muted" />
+        {offline ? <OfflineBadge /> : null}
+        <HowToPlay />
       </Shell>
     );
   }
 
+  const gameOver = status.phase === "finished" || Boolean(mine?.done);
+
   return (
-    <main className="min-h-screen bg-background px-1 py-4 sm:px-6 sm:py-8">
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
-        <header className="px-2">
-          <h1 className="text-xl font-bold tracking-tight text-foreground">{displayName}</h1>
-          <p className="text-xs text-muted-foreground">Игра {code}</p>
+    <main className="min-h-screen bg-background px-1 py-3 sm:px-6 sm:py-8">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-3">
+        <header className="sticky top-0 z-20 rounded-xl border border-input bg-card/95 px-3 py-2 backdrop-blur">
+          <button
+            type="button"
+            onClick={() => setMetricsOpen((v) => !v)}
+            className="flex w-full items-center justify-between gap-3 text-left"
+          >
+            <span className="truncate text-base font-bold text-foreground">{ident.name}</span>
+            <span className="flex items-center gap-3 text-sm tabular-nums">
+              <span className="font-bold text-foreground">{mine?.score ?? 0}</span>
+              {status.rank ? <span className="text-muted-foreground">#{status.rank}</span> : null}
+              <span className="text-muted-foreground">{metricsOpen ? "▴" : "▾"}</span>
+            </span>
+          </button>
+          {metricsOpen ? (
+            <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span className="tabular-nums">
+                Комната {room} · цикл {mine?.cycle ?? 1}/{status.config.gameLength} · место{" "}
+                {status.rank ?? "—"} из {status.known}
+              </span>
+              <HowToPlay />
+            </div>
+          ) : null}
+          {offline ? <OfflineBadge /> : null}
         </header>
-        <GameBoard multiplayer={{ code, token }} />
-        <button
-          type="button"
-          onClick={onExit}
-          className="mx-2 mt-2 h-11 rounded-lg border border-input bg-card text-sm font-semibold text-muted-foreground"
-        >
-          Выйти
-        </button>
+
+        {gameOver ? (
+          <section className="rounded-xl border border-input bg-card p-4">
+            <p className="text-lg font-bold text-foreground">Ваши итоги</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Очки: <span className="font-bold text-success tabular-nums">{mine?.score ?? 0}</span>
+              {status.rank ? (
+                <>
+                  {" "}
+                  · место <span className="font-bold text-foreground tabular-nums">{status.rank}</span> из{" "}
+                  {status.known}
+                </>
+              ) : null}
+            </p>
+            <Link
+              to="/"
+              className="mt-3 inline-flex h-11 items-center rounded-lg border border-input bg-background px-4 text-sm font-semibold text-foreground"
+            >
+              ← На главную
+            </Link>
+          </section>
+        ) : null}
+
+        <GameBoard
+          persistKey={stateKey}
+          config={status.config}
+          locked={status.phase === "finished"}
+          onChange={onChange}
+        />
+        <footer className="px-2 text-xs text-muted-foreground">Research 2.0</footer>
       </div>
     </main>
   );
 }
 
-function Shell({ title, children }: { title: string; children: React.ReactNode }) {
+function OfflineBadge() {
+  return (
+    <p className="mt-2 rounded-md bg-muted px-2 py-1 text-xs font-semibold text-muted-foreground">
+      Переподключение… прогресс сохранён
+    </p>
+  );
+}
+
+function Shell({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <main className="min-h-screen bg-background px-4 py-10">
       <div className="mx-auto flex w-full max-w-sm flex-col gap-4">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
         {children}
+        <footer className="mt-6 text-xs text-muted-foreground">Research 2.0</footer>
       </div>
     </main>
   );
