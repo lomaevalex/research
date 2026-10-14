@@ -71,7 +71,7 @@ function Index() {
           ))}
         </nav>
 
-        <footer className="mt-10 text-xs text-muted-foreground">Research 1.4</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Research 1.5</footer>
       </div>
     </main>
   );

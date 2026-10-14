@@ -70,6 +70,10 @@ function readSession(): { room: string; hostToken: string } | null {
   }
 }
 
+function clearSession() {
+  sessionStorage.removeItem(SESSION_KEY);
+}
+
 function publicOrigin() {
   const env = import.meta.env["VITE_PUBLIC_ORIGIN"] as string | undefined;
   return env || window.location.origin;
@@ -196,7 +200,7 @@ function Host() {
           Эта комната создана в другой вкладке или браузере.
         </p>
         <div className="mt-6 flex gap-2">
-          <Link to="/" className="rounded-lg border border-input px-4 py-2 text-sm font-semibold">
+          <Link to="/" onClick={clearSession} className="rounded-lg border border-input px-4 py-2 text-sm font-semibold">
             ← На главную
           </Link>
           <button
@@ -227,7 +231,18 @@ function Host() {
           >
             Переподключиться
           </button>
-          <Link to="/" className="rounded-lg border border-input px-4 py-2 text-sm font-semibold">
+          <button
+            type="button"
+            onClick={() => {
+              setLost(false);
+              setOffline(false);
+              void newGame();
+            }}
+            className="rounded-lg border border-input px-4 py-2 text-sm font-semibold"
+          >
+            Создать новую игру
+          </button>
+          <Link to="/" onClick={clearSession} className="rounded-lg border border-input px-4 py-2 text-sm font-semibold">
             ← На главную
           </Link>
         </div>
@@ -236,6 +251,27 @@ function Host() {
   }
 
   if (!full) {
+    if (offline && room) {
+      return (
+        <Centered>
+          <p className="text-sm text-muted-foreground">
+            Связь с комнатой {room} не установлена (возможно, сервер был перезапущен)
+          </p>
+          <div className="mt-6 flex gap-2">
+            <button
+              type="button"
+              onClick={() => void newGame()}
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+            >
+              Создать новую комнату
+            </button>
+            <Link to="/" onClick={clearSession} className="rounded-lg border border-input px-4 py-2 text-sm font-semibold">
+              ← На главную
+            </Link>
+          </div>
+        </Centered>
+      );
+    }
     return (
       <Centered>
         <p className="text-sm text-muted-foreground">{error ?? "Подготовка комнаты…"}</p>
@@ -318,7 +354,7 @@ function Host() {
             </ul>
           ) : null}
           {error ? <p className="mt-4 text-sm font-semibold text-destructive">{error}</p> : null}
-          <footer className="mt-10 text-xs text-muted-foreground">Research 1.4</footer>
+          <footer className="mt-10 text-xs text-muted-foreground">Research 1.5</footer>
         </div>
       </main>
     );
@@ -378,7 +414,7 @@ function Host() {
 
         <ScoreChart players={full.players} gameLength={full.config.gameLength} />
         <TopTable players={full.players} />
-        <footer className="mt-10 text-xs text-muted-foreground">Research 1.4</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Research 1.5</footer>
       </div>
     </main>
   );
