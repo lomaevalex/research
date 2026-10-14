@@ -58,7 +58,7 @@ function Index() {
             <Link
               key={mode.to}
               to={mode.to}
-              className="group rounded-xl border border-input bg-card p-5 transition-colors hover:border-primary hover:bg-accent"
+              className="group rounded-xl border border-input bg-card p-5 transition-colors hover:border-foreground/20 hover:bg-accent/40"
             >
               <span className="flex items-center justify-between gap-4">
                 <span className="text-lg font-semibold text-foreground">{mode.title}</span>
@@ -71,7 +71,7 @@ function Index() {
           ))}
         </nav>
 
-        <footer className="mt-10 text-xs text-muted-foreground">Research 1.2</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Research 2.0</footer>
       </div>
     </main>
   );

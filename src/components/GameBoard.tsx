@@ -1,16 +1,20 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { GRID_SIZE, cellName, isCenter } from "@/lib/board";
-import { ACTION_LABEL, formatInterval, type PublicCell, type PublicState } from "@/lib/game";
-
-const STORAGE_KEY = "research_player_id";
+import { ACTION_LABEL, formatInterval, type GameConfig, type PublicCell } from "@/lib/game";
+import {
+  MoveError,
+  intervalStats,
+  release,
+  research,
+  toPublicState,
+  type Session,
+} from "@/lib/game-store";
+import { deserializeSession, newLocalSession, serializeSession } from "@/lib/local-game";
 
 type CellView = Map<number, PublicCell>;
-type IntervalStat = { lo: number; hi: number; count: number };
 
 function intervalColor(lo: number, hi: number) {
-  // Плавная шкала по середине интервала: 0 — жёлтый, в плюс — к зелёному,
-  // в минус — к красному. Насыщенность растёт с удалением середины от нуля.
   const mid = (lo + hi) / 2;
   const t = Math.min(1, Math.abs(mid) / 10);
   const lightness = 0.94 - 0.1 * t;
@@ -24,88 +28,61 @@ function valueLabel(v: number) {
   return v > 0 ? `+${v}` : `−${Math.abs(v)}`;
 }
 
-async function post<T>(
-  url: string,
-  body: unknown,
-): Promise<{ ok: boolean; data: T | null; error?: string; raw?: Record<string, unknown> }> {
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const json = (await res.json()) as Record<string, unknown>;
-    if (!res.ok) {
-      return {
-        ok: false,
-        data: (json["state"] as T) ?? null,
-        error: (json["error"] as string) ?? "Ход не сохранён",
-        raw: json,
-      };
-    }
-    return { ok: true, data: ((json["state"] as T) ?? (json as T)) || null, raw: json };
-  } catch {
-    return { ok: false, data: null, error: "Ход не сохранён: нет связи с сервером" };
-  }
-}
-
-export type MultiplayerIdentity = { code: string; token: string };
-
-export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }) {
-  const api = multiplayer
-    ? {
-        state: "/api/player/state",
-        research: "/api/player/research",
-        release: "/api/player/release",
-        reveal: "/api/player/reveal",
-      }
-    : {
-        state: "/api/game/state",
-        research: "/api/game/research",
-        release: "/api/game/release",
-        reveal: "/api/game/reveal",
-      };
-  const ident = useMemo(
-    () => (multiplayer ? { code: multiplayer.code, token: multiplayer.token } : null),
-    [multiplayer],
-  );
-  const [state, setState] = useState<PublicState | null>(null);
+/**
+ * Игровое поле. Вся логика выполняется в браузере на чистых функциях.
+ * persistKey — ключ localStorage для бесшовного восстановления (мультиплеер).
+ * debug — кнопка «Открыть всё» (только одиночная тренировка).
+ */
+export function GameBoard({
+  persistKey,
+  config,
+  locked = false,
+  debug = false,
+  onChange,
+}: {
+  persistKey?: string;
+  config?: GameConfig;
+  locked?: boolean;
+  debug?: boolean;
+  onChange?: (s: Session) => void;
+}) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [tick, setTick] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [debugBoard, setDebugBoard] = useState<number[] | null>(null);
-  const [debugIntervals, setDebugIntervals] = useState<IntervalStat[]>([]);
-  const loaded = useRef(false);
-
-  const applyResult = useCallback(
-    (result: { ok: boolean; data: PublicState | null; error?: string }) => {
-      if (result.data) {
-        setState(result.data);
-        if (!ident) localStorage.setItem(STORAGE_KEY, result.data.playerId);
-      }
-      setMessage(result.ok ? null : (result.error ?? "Ход не сохранён"));
-      if (result.ok) setSelected(null);
-    },
-    [ident],
-  );
+  const [debugOpen, setDebugOpen] = useState(false);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const busy = false;
+  const ident = !debug;
 
   useEffect(() => {
-    if (loaded.current) return;
-    loaded.current = true;
-    const body = ident ?? { playerId: localStorage.getItem(STORAGE_KEY) };
-    void post<PublicState>(api.state, body).then(applyResult);
-  }, [applyResult, api.state, ident]);
+    const restored = persistKey ? deserializeSession(localStorage.getItem(persistKey)) : null;
+    const s = restored ?? newLocalSession(config);
+    setSession(s);
+    if (persistKey && !restored) localStorage.setItem(persistKey, serializeSession(s));
+    onChangeRef.current?.(s);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [persistKey]);
 
-  // В мультиплеере состояние и текущее место обновляются раз в 1500 мс.
-  useEffect(() => {
-    if (!ident) return;
-    const id = setInterval(() => {
-      void post<PublicState>(api.state, ident).then((result) => {
-        if (result.ok && result.data) setState(result.data);
-      });
-    }, 1500);
-    return () => clearInterval(id);
-  }, [api.state, ident]);
+  const state = useMemo(() => (session ? toPublicState(session) : null), [session, tick]);
+
+  const commit = (s: Session) => {
+    if (persistKey) localStorage.setItem(persistKey, serializeSession(s));
+    setTick((t) => t + 1);
+    onChangeRef.current?.(s);
+  };
+
+  const run = (fn: () => void) => {
+    try {
+      fn();
+      setMessage(null);
+      setSelected(null);
+      commit(session!);
+    } catch (e) {
+      setMessage(e instanceof MoveError ? e.message : "Ход не выполнен");
+    }
+  };
 
   const cells: CellView = useMemo(() => {
     const map: CellView = new Map();
@@ -114,69 +91,35 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
   }, [state]);
 
   const phase = state?.phase ?? "research";
-  const finished = phase === "finished";
+  const finished = phase === "finished" || locked;
 
-  const onCellClick = async (index: number) => {
-    if (!state || busy || finished || isCenter(index)) return;
+  const onCellClick = (index: number) => {
+    if (!session || finished || isCenter(index)) return;
     if (phase === "development") {
       setSelected(index);
       setMessage(null);
       return;
     }
-    setBusy(true);
-    const result = await post<PublicState>(api.research, {
-      ...(ident ?? { playerId: state.playerId }),
-      index,
-    });
-    applyResult(result);
-    setBusy(false);
+    run(() => research(session, index));
   };
 
-  const onRelease = async () => {
-    if (!state || selected === null || busy || phase !== "development") return;
-    setBusy(true);
-    const result = await post<PublicState>(api.release, {
-      ...(ident ?? { playerId: state.playerId }),
-      index: selected,
-      moveSeq: state.moveSeq,
-    });
-    applyResult(result);
-    setBusy(false);
+  const onRelease = () => {
+    if (!session || selected === null || phase !== "development" || locked) return;
+    run(() => release(session, selected, session.moveSeq));
   };
 
-  const onRestart = async () => {
-    if (busy || ident) return;
-    setBusy(true);
-    setDebugBoard(null);
-    const playerId = state?.playerId ?? localStorage.getItem(STORAGE_KEY);
-    applyResult(await post<PublicState>("/api/game/restart", { playerId }));
-    setBusy(false);
+  const onRestart = () => {
+    const s = newLocalSession(config);
+    setSession(s);
+    setSelected(null);
+    setMessage(null);
+    setDebugOpen(false);
+    commit(s);
   };
 
-  const onToggleReveal = async () => {
-    if (busy) return;
-    if (debugBoard) {
-      setDebugBoard(null);
-      setDebugIntervals([]);
-      setState((prev) => (prev ? { ...prev, revealed: null } : prev));
-      return;
-    }
-    setBusy(true);
-    const result = await post<PublicState>(
-      api.reveal,
-      ident ?? { playerId: state?.playerId ?? localStorage.getItem(STORAGE_KEY) },
-    );
-    const revealed = (result.raw?.["revealed"] ?? null) as number[] | null;
-    const stats = (result.raw?.["intervalStats"] ?? []) as IntervalStat[];
-    if (result.ok && revealed) {
-      if (result.data) setState({ ...result.data, revealed: null });
-      setDebugBoard(revealed);
-      setDebugIntervals(stats);
-    } else {
-      setMessage(result.error ?? "Не удалось получить поле");
-    }
-    setBusy(false);
-  };
+  const onToggleReveal = () => setDebugOpen((v) => !v);
+  const debugBoard = debug && debugOpen && session ? session.board : null;
+  const debugIntervals = debugBoard && session ? intervalStats(session) : [];
 
   const revealedBoard = debugBoard ?? state?.revealed ?? null;
   const developedSet = useMemo(() => {
@@ -293,7 +236,7 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
                     key={i}
                     type="button"
                     disabled={busy || finished || center}
-                    onClick={() => void onCellClick(i)}
+                    onClick={() => onCellClick(i)}
                     aria-label={`${cellName(i)}${label ? `: ${label}` : ""}`}
                     style={style}
                     className={`flex aspect-square items-center justify-center rounded-[4px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md ${fontClass} ${className} ${
@@ -314,9 +257,10 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
           ))}
         </div>
 
+        <div className="sticky bottom-0 z-10 -mx-2 bg-background/90 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:p-0">
         <button
           type="button"
-          onClick={() => void onRelease()}
+          onClick={onRelease}
           disabled={phase !== "development" || selected === null || busy}
           className={`h-16 w-full rounded-xl text-lg font-bold text-white transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:text-muted-foreground enabled:shadow-lg ${
             selectionIsRemoval
@@ -330,6 +274,7 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
         >
           {phase === "development" ? (selectionIsRemoval ? "Удалить" : "Релиз") : ""}
         </button>
+        </div>
       </div>
 
       {message ? (
@@ -343,15 +288,10 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
           <p className="text-base font-bold text-foreground">
             Игра окончена. Итоговый счёт: {state?.score ?? 0}
           </p>
-          {ident && state?.rank && state.playerCount ? (
-            <p className="mt-1 text-sm font-semibold text-muted-foreground">
-              Текущее место: {state.rank} из {state.playerCount}
-            </p>
-          ) : null}
           {!ident ? (
             <button
               type="button"
-              onClick={() => void onRestart()}
+              onClick={onRestart}
               className="mt-3 inline-flex h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
             >
               Новая игра
@@ -364,7 +304,7 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => void onToggleReveal()}
+            onClick={onToggleReveal}
             disabled={busy}
             className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
           >
@@ -373,7 +313,7 @@ export function GameBoard({ multiplayer }: { multiplayer?: MultiplayerIdentity }
           {!finished ? (
             <button
               type="button"
-              onClick={() => void onRestart()}
+              onClick={onRestart}
               disabled={busy}
               className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
             >

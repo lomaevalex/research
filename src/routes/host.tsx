@@ -1,71 +1,59 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
+import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+
 import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+  createRoom,
+  finishRoom,
+  getRoomFull,
+  getRoomStatus,
+  jitter,
+  startRoom,
+  type RoomConfigInput,
+} from "@/lib/api";
 
-import { QrCode } from "@/components/QrCode";
-
-type CycleCell = { points: number; total: number };
-type PlayerSummary = {
+type Phase = "lobby" | "playing" | "finished";
+type Player = {
   id: string;
   name: string;
-  score: number;
-  cycle: number;
+  cycleScores: number[];
+  total: number;
   finished: boolean;
-  completedCycles: number;
-  cycles: (CycleCell | null)[];
-};
-type FinalPlayerSummary = {
-  id: string;
+  colorIndex: number | null;
   rank: number;
-  name: string;
-  score: number;
-  completedCycles: number;
-  avgPerCompletedCycle: number | null;
 };
-type HostView = {
-  code: string;
-  config: { researchMoves: number; developmentMoves: number; gameLength: number };
-  started: boolean;
-  playerCount: number;
-  players: PlayerSummary[];
-  summary?: {
-    visible: boolean;
-    allFinished: boolean;
-    playerCount: number;
-    scoreMedian: number | null;
-    scoreWorstQuartileMean: number | null;
-    avgPerCompletedCycleMedian: number | null;
-    avgPerCompletedCycleWorstQuartileMean: number | null;
-    top: FinalPlayerSummary[];
-  };
-  hostToken?: string;
-  error?: string;
+type Full = {
+  room: string;
+  phase: Phase;
+  version: number;
+  config: Required<RoomConfigInput>;
+  players: Player[];
 };
 
-const STORAGE_KEY = "research_host_session";
+const SESSION_KEY = "research-host-session";
+const PALETTE = [
+  "#16a34a", "#2563eb", "#dc2626", "#ea580c", "#9333ea",
+  "#0891b2", "#db2777", "#65a30d", "#0f766e", "#b45309",
+];
 
 export const Route = createFileRoute("/host")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    room: typeof search["room"] === "string" ? search["room"].toUpperCase() : "",
+  }),
   head: () => ({
     meta: [
       { title: "Экран ведущего — Hypothesis Research" },
       {
         name: "description",
         content:
-          "Создайте игровую сессию Hypothesis Research, покажите QR-код игрокам и следите за таблицей и графиком очков.",
+          "Создайте комнату Hypothesis Research, покажите QR-код игрокам и следите за графиком и таблицей лидеров.",
       },
       { property: "og:title", content: "Экран ведущего — Hypothesis Research" },
       {
         property: "og:description",
         content:
-          "Создайте игровую сессию Hypothesis Research, покажите QR-код игрокам и следите за таблицей и графиком очков.",
+          "Создайте комнату Hypothesis Research, покажите QR-код игрокам и следите за графиком и таблицей лидеров.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -74,537 +62,472 @@ export const Route = createFileRoute("/host")({
   component: Host,
 });
 
-async function post<T>(url: string, body: unknown): Promise<T & { error?: string }> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return (await res.json()) as T & { error?: string };
+function readSession(): { room: string; hostToken: string } | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "null");
+  } catch {
+    return null;
+  }
 }
 
-function lineColor(i: number) {
-  return `hsl(${Math.round((i * 137.508) % 360)} 70% 45%)`;
+function publicOrigin() {
+  const env = import.meta.env["VITE_PUBLIC_ORIGIN"] as string | undefined;
+  return env || window.location.origin;
 }
+
+const median = (v: number[]) => {
+  if (!v.length) return null;
+  const s = [...v].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+};
+const worstQuartileMean = (v: number[]) => {
+  if (!v.length) return null;
+  const s = [...v].sort((a, b) => a - b);
+  const part = s.slice(0, Math.max(1, Math.ceil(s.length / 4)));
+  return part.reduce((a, b) => a + b, 0) / part.length;
+};
+const fmt = (v: number | null) => (v === null ? "—" : Number.isInteger(v) ? String(v) : v.toFixed(1));
 
 function Host() {
   const navigate = useNavigate();
-  const [code, setCode] = useState<string | null>(null);
+  const { room } = Route.useSearch();
   const [hostToken, setHostToken] = useState<string | null>(null);
-  const [view, setView] = useState<HostView | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [noAccess, setNoAccess] = useState(false);
+  const [full, setFull] = useState<Full | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [lost, setLost] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ researchMoves: 3, developmentMoves: 1, gameLength: 20 });
-  const restored = useRef(false);
+  const [nonce, setNonce] = useState(0);
+  const creating = useRef(false);
 
-  useEffect(() => {
-    if (restored.current) return;
-    restored.current = true;
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved) as { code: string; hostToken: string };
-        setCode(parsed.code);
-        setHostToken(parsed.hostToken);
-        return;
-      } catch {
-        localStorage.removeItem(STORAGE_KEY);
-      }
+  const newGame = useCallback(async () => {
+    if (creating.current) return;
+    creating.current = true;
+    const res = await createRoom(form);
+    creating.current = false;
+    if (!res.ok) {
+      setError(res.error);
+      return;
     }
-    setBusy(true);
-    void post<HostView>("/api/host/create", {}).then((res) => {
-      if (res.error || !res.hostToken) setError(res.error ?? "Не удалось создать игру");
-      else {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ code: res.code, hostToken: res.hostToken }));
-        setCode(res.code);
-        setHostToken(res.hostToken);
-        setView(res);
-      }
-      setBusy(false);
-    });
-  }, []);
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ room: res.data.room, hostToken: res.data.hostToken }));
+    sessionStorage.setItem(`research-host-${res.data.room}`, res.data.hostToken);
+    setFull(null);
+    void navigate({ to: "/host", search: { room: res.data.room }, replace: true });
+  }, [form, navigate]);
 
-  // Опрос состояния сессии раз в 1500 мс.
+  // Привязка к комнате из URL, восстановление из sessionStorage или создание новой.
   useEffect(() => {
-    if (!code || !hostToken) return;
+    if (!room) {
+      const saved = readSession();
+      if (saved?.room) void navigate({ to: "/host", search: { room: saved.room }, replace: true });
+      else void newGame();
+      return;
+    }
+    const saved = readSession();
+    const token =
+      sessionStorage.getItem(`research-host-${room}`) ?? (saved?.room === room ? saved.hostToken : null);
+    if (token) {
+      setHostToken(token);
+      setNoAccess(false);
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ room, hostToken: token }));
+    } else setNoAccess(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room]);
+
+  // Опрос: лёгкий статус каждые 2–3 с, полный state только при смене version.
+  useEffect(() => {
+    if (!room || !hostToken || lost) return;
     let stop = false;
-    const tick = () => {
-      void post<HostView>("/api/host/state", { code, hostToken }).then((res) => {
-        if (stop) return;
-        if (res.error) {
-          setError(res.error);
-          if (res.error.includes("не найдена")) {
-            localStorage.removeItem(STORAGE_KEY);
-            window.location.reload();
+    let timer: ReturnType<typeof setTimeout>;
+    let version = -1;
+    const tick = async () => {
+      const st = await getRoomStatus(room, undefined, { onOffline: setOffline });
+      if (stop) return;
+      if (st.ok) {
+        setOffline(false);
+        if (st.data.version !== version) {
+          const f = await getRoomFull(room, hostToken, { onOffline: setOffline });
+          if (stop) return;
+          if (f.ok) {
+            version = f.data.version;
+            setFull(f.data as unknown as Full);
           }
-          return;
         }
-        setError(null);
-        setView(res);
-        setForm({
-          researchMoves: res.config.researchMoves,
-          developmentMoves: res.config.developmentMoves,
-          gameLength: res.config.gameLength,
-        });
-      });
+      } else if (st.lost) {
+        setLost(true);
+        return;
+      }
+      timer = setTimeout(tick, jitter(2500, 500));
     };
-    tick();
-    const id = setInterval(tick, 1500);
+    void tick();
     return () => {
       stop = true;
-      clearInterval(id);
+      clearTimeout(timer);
     };
-  }, [code, hostToken]);
+  }, [room, hostToken, lost, nonce]);
 
-  const onSaveConfig = useCallback(
-    async (next: typeof form) => {
-      setForm(next);
-      if (!code || !hostToken) return;
-      const res = await post<HostView>("/api/host/state", { code, hostToken, config: next });
-      if (res.error) setError(res.error);
-      else {
-        setError(null);
-        setView(res);
-      }
-    },
-    [code, hostToken],
-  );
-
-  const onStart = useCallback(async () => {
-    if (!code || !hostToken) return;
+  const onStart = async () => {
+    if (!hostToken || busy) return;
     setBusy(true);
-    const res = await post<HostView>("/api/host/start", { code, hostToken, config: form });
-    if (res.error) setError(res.error);
-    else {
-      setError(null);
-      setView(res);
-    }
+    const res = await startRoom(room, hostToken, form);
+    if (!res.ok) setError(res.error);
     setBusy(false);
-  }, [code, hostToken, form]);
-
-  const onFinish = useCallback(async () => {
-    if (!code || !hostToken) return;
-    setBusy(true);
-    const res = await post<HostView>("/api/host/finish", { code, hostToken });
-    if (res.error) setError(res.error);
-    else {
-      setError(null);
-      setView(res);
-    }
-    setBusy(false);
-  }, [code, hostToken]);
-
-  const onNewSession = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    void navigate({ to: "/" });
+    setNonce((n) => n + 1);
   };
 
-  const joinUrl = useMemo(() => {
-    if (!code) return "";
-    if (typeof window === "undefined") return `/play?s=${code}`;
-    return `${window.location.origin}/play?s=${code}`;
-  }, [code]);
+  const onFinish = async () => {
+    if (!hostToken || busy) return;
+    if (!window.confirm("Завершить игру для всех участников?")) return;
+    setBusy(true);
+    const res = await finishRoom(room, hostToken);
+    if (!res.ok) setError(res.error);
+    setBusy(false);
+    setNonce((n) => n + 1);
+  };
 
-  const gameLength = view?.config.gameLength ?? form.gameLength;
-  const players = view?.players ?? [];
-  const summary = view?.summary;
-  const showSummary = Boolean(summary?.visible);
-
-  const chartData = useMemo(() => {
-    return Array.from({ length: gameLength }, (_, i) => {
-      const row: Record<string, number | null> = { cycle: i + 1 };
-      for (const p of players) row[p.name] = p.cycles[i]?.total ?? null;
-      return row;
-    });
-  }, [players, gameLength]);
-
-  if (!code || !hostToken) {
+  if (noAccess) {
     return (
-      <main className="min-h-screen bg-background px-4 py-10">
-        <div className="mx-auto flex w-full max-w-lg flex-col gap-3">
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Экран ведущего</h1>
-          <p className="text-sm text-muted-foreground">Создаём игровую сессию…</p>
-          {error ? <p className="text-sm font-semibold text-destructive">{error}</p> : null}
+      <Centered>
+        <h1 className="text-2xl font-bold text-foreground">Нет доступа к комнате {room}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Эта комната создана в другой вкладке или браузере.
+        </p>
+        <div className="mt-6 flex gap-2">
+          <Link to="/" className="rounded-lg border border-input px-4 py-2 text-sm font-semibold">
+            ← На главную
+          </Link>
+          <button
+            type="button"
+            onClick={() => void newGame()}
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+          >
+            Новая игра
+          </button>
         </div>
-      </main>
+      </Centered>
     );
   }
 
-  if (!view?.started) {
+  if (lost) {
+    return (
+      <Centered>
+        <h1 className="text-2xl font-bold text-foreground">Связь с сервером потеряна</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Комната {room} не отвечает.</p>
+        <div className="mt-6 flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setLost(false);
+              setOffline(false);
+            }}
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+          >
+            Переподключиться
+          </button>
+          <Link to="/" className="rounded-lg border border-input px-4 py-2 text-sm font-semibold">
+            ← На главную
+          </Link>
+        </div>
+      </Centered>
+    );
+  }
+
+  if (!full) {
+    return (
+      <Centered>
+        <p className="text-sm text-muted-foreground">{error ?? "Подготовка комнаты…"}</p>
+      </Centered>
+    );
+  }
+
+  const joinUrl = `${publicOrigin()}/play?room=${full.room}`;
+
+  if (full.phase === "lobby") {
     return (
       <main className="min-h-screen bg-background px-4 py-8">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-          <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="mx-auto w-full max-w-3xl">
+          <header className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-3xl font-bold tracking-tight text-foreground">Игра {code}</h1>
-              <p className="text-sm text-muted-foreground">Ожидание игроков</p>
+              <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">
+                ← На главную
+              </Link>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
+                Hypothesis Research · игра с ведущим
+              </p>
+              <h1 className="mt-1 text-3xl font-bold text-foreground">Сбор игроков</h1>
             </div>
             <button
               type="button"
-              onClick={onNewSession}
-              className="h-10 rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
+              onClick={() => void onStart()}
+              disabled={busy || full.players.length === 0}
+              className="h-12 rounded-xl bg-primary px-6 text-base font-bold text-primary-foreground disabled:opacity-40"
             >
-              ← К выбору режима
+              Старт игры
             </button>
           </header>
+          {offline ? <OfflineBadge /> : null}
 
-          <div className="grid gap-6 md:grid-cols-[260px_1fr]">
-            <div className="flex flex-col items-center gap-3 rounded-2xl border border-input bg-card p-4">
-              <QrCode value={joinUrl} />
-              <a href={joinUrl} className="break-all text-center text-xs text-muted-foreground underline">
-                {joinUrl}
-              </a>
+          <section className="mt-8 flex flex-col items-center gap-4 text-center">
+            <div className="rounded-xl bg-white p-3 shadow-sm">
+              <QRCodeSVG value={joinUrl} size={260} />
             </div>
+            <a href={joinUrl} target="_blank" rel="noreferrer" className="break-all text-lg font-semibold text-foreground underline">
+              {joinUrl}
+            </a>
+            <p className="text-sm text-muted-foreground">
+              Код комнаты <span className="font-bold tabular-nums text-foreground">{full.room}</span>
+            </p>
+            <p className="text-6xl font-bold tabular-nums text-foreground">{full.players.length}</p>
+            <p className="-mt-3 text-sm text-muted-foreground">участников</p>
+          </section>
 
-            <div className="flex flex-col gap-4">
-              <ConfigForm value={form} onChange={(next) => void onSaveConfig(next)} />
-              <div className="rounded-2xl border border-input bg-card p-4">
-                <p className="text-sm font-semibold text-foreground">
-                  Игроков: {view?.playerCount ?? 0}
-                </p>
-                <ul className="mt-2 flex flex-wrap gap-2">
-                  {players.map((p) => (
-                    <li
-                      key={p.id}
-                      className="rounded-full bg-muted px-3 py-1 text-sm font-medium text-foreground"
-                    >
-                      {p.name}
-                    </li>
-                  ))}
-                </ul>
-                {players.length === 0 ? (
-                  <p className="mt-2 text-xs text-muted-foreground">Пока никто не подключился.</p>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                onClick={() => void onStart()}
-                disabled={busy || players.length === 0}
-                className="h-12 w-full rounded-lg bg-primary text-base font-bold text-primary-foreground disabled:opacity-50"
-              >
-                Старт игры
-              </button>
-              {error ? <p className="text-sm font-semibold text-destructive">{error}</p> : null}
-            </div>
-          </div>
+          <section className="mt-6 grid grid-cols-3 gap-3 rounded-xl border border-input bg-card p-4">
+            {(
+              [
+                ["researchMoves", "Исследований в цикле", 0, 9],
+                ["developmentMoves", "Разработок в цикле", 0, 9],
+                ["gameLength", "Циклов", 15, 40],
+              ] as const
+            ).map(([key, label, min, max]) => (
+              <label key={key} className="flex flex-col gap-1 text-xs text-muted-foreground">
+                {label}
+                <input
+                  type="number"
+                  min={min}
+                  max={max}
+                  value={form[key]}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, [key]: Math.max(min, Math.min(max, Number(e.target.value) || min)) }))
+                  }
+                  className="h-10 rounded-lg border border-input bg-background px-2 text-base tabular-nums text-foreground"
+                />
+              </label>
+            ))}
+          </section>
+
+          {full.players.length > 0 ? (
+            <ul className="mt-6 flex flex-wrap gap-2">
+              {full.players.map((p) => (
+                <li key={p.id} className="rounded-full border border-input bg-card px-3 py-1 text-sm text-foreground">
+                  {p.name}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {error ? <p className="mt-4 text-sm font-semibold text-destructive">{error}</p> : null}
+          <footer className="mt-10 text-xs text-muted-foreground">Research 2.0</footer>
         </div>
       </main>
     );
   }
 
-  const visible = players.filter((p) => !hidden.has(p.id));
-
   return (
-    <main className="min-h-screen w-full bg-background px-3 py-4">
-      <header className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Игра {code} · {players.length} игроков
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Циклов {gameLength} · исследований {view.config.researchMoves} · разработок{" "}
-            {view.config.developmentMoves}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => void onFinish()}
-            disabled={busy || showSummary || players.length === 0}
-            className="h-9 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50"
-          >
-            {showSummary ? "Итоги подведены" : "Подвести итоги"}
-          </button>
-          <button
-            type="button"
-            onClick={onNewSession}
-            className="h-9 rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
-          >
-            ← К выбору режима
-          </button>
-        </div>
-      </header>
-
-      <section className="rounded-xl border border-input bg-card p-3">
-        <div className="h-[38vh] min-h-[240px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="cycle" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} width={40} />
-              <Tooltip content={<ScoreTooltip />} />
-              {visible.map((p) => (
-                <Line
-                  key={p.id}
-                  type="monotone"
-                  dataKey={p.name}
-                  stroke={lineColor(players.indexOf(p))}
-                  strokeWidth={2}
-                  dot={{ r: 2 }}
-                  connectNulls
-                  isAnimationActive={false}
-                />
-              ))}
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {players.map((p, i) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() =>
-                setHidden((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(p.id)) next.delete(p.id);
-                  else next.add(p.id);
-                  return next;
-                })
-              }
-              className={`flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium ${
-                hidden.has(p.id) ? "border-input text-muted-foreground opacity-50" : "border-input text-foreground"
-              }`}
-            >
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: lineColor(i) }} />
-              {p.name}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {summary?.visible ? <FinalSummary summary={summary} /> : null}
-
-      <section className="mt-4 w-full overflow-x-auto rounded-xl border border-input bg-card">
-        <table className="w-full min-w-max border-collapse text-xs tabular-nums">
-          <thead>
-            <tr>
-              <th className="sticky left-0 z-10 bg-card px-2 py-1 text-left font-semibold text-muted-foreground">
-                Цикл
-              </th>
-              {players.map((p) => (
-                <th
-                  key={p.id}
-                  className={`min-w-[84px] px-2 py-1 text-center font-semibold ${
-                    p.finished ? "bg-emerald-50" : ""
-                  }`}
+    <main className="min-h-screen bg-background px-4 py-6">
+      <div className="mx-auto w-full max-w-7xl">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
+              Hypothesis Research · комната {full.room}
+            </p>
+            <h1 className="mt-1 text-3xl font-bold text-foreground">
+              {full.phase === "finished" ? "Итоги игры" : "Игра идёт"}
+            </h1>
+            <p className="text-sm text-muted-foreground tabular-nums">
+              Участников: {full.players.length} · завершили: {full.players.filter((p) => p.finished).length}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            {full.phase === "playing" ? (
+              <div className="flex items-center gap-2 rounded-xl border border-input bg-card p-2">
+                <div className="rounded-lg bg-white p-1">
+                  <QRCodeSVG value={joinUrl} size={88} />
+                </div>
+                <span className="max-w-[7rem] text-xs text-muted-foreground">Вход для опоздавших</span>
+              </div>
+            ) : null}
+            {full.phase === "playing" ? (
+              <button
+                type="button"
+                onClick={() => void onFinish()}
+                disabled={busy}
+                className="h-11 rounded-xl border border-destructive px-4 text-sm font-semibold text-destructive"
+              >
+                Завершить игру
+              </button>
+            ) : (
+              <>
+                <Link to="/" className="inline-flex h-11 items-center rounded-xl border border-input px-4 text-sm font-semibold">
+                  ← На главную
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void newGame()}
+                  className="h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
                 >
-                  {p.name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {Array.from({ length: gameLength }, (_, i) => (
-              <tr key={i} className="border-t border-border">
-                <td className="sticky left-0 z-10 bg-card px-2 py-1 font-semibold text-muted-foreground">
-                  {i + 1}
-                </td>
-                {players.map((p) => {
-                  const cell = p.cycles[i] ?? null;
-                  return (
-                    <td
-                      key={p.id}
-                      className={`px-2 py-1 text-center ${p.finished ? "bg-emerald-50" : ""}`}
-                    >
-                      {cell ? (
-                        <span>
-                          <span
-                            className={
-                              cell.points > 0
-                                ? "font-semibold text-emerald-700"
-                                : cell.points < 0
-                                  ? "font-semibold text-destructive"
-                                  : "font-semibold text-foreground"
-                            }
-                          >
-                            {cell.points > 0 ? `+${cell.points}` : cell.points}
-                          </span>{" "}
-                          <span className="text-[10px] text-muted-foreground">({cell.total})</span>
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">·</span>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t-2 border-border">
-              <td className="sticky left-0 z-10 bg-card px-2 py-1 font-bold text-foreground">Итог</td>
-              {players.map((p) => (
-                <td
-                  key={p.id}
-                  className={`px-2 py-1 text-center font-bold ${p.finished ? "bg-emerald-50" : ""}`}
-                >
-                  {p.score}
-                </td>
-              ))}
-            </tr>
-          </tfoot>
-        </table>
-      </section>
+                  Новая игра
+                </button>
+              </>
+            )}
+          </div>
+        </header>
+        {offline ? <OfflineBadge /> : null}
+        {error ? <p className="mt-2 text-sm font-semibold text-destructive">{error}</p> : null}
 
-      <section className="mt-6 flex flex-col items-center gap-2 pb-6">
-        <p className="text-xs text-muted-foreground">Опоздавшие игроки могут подключиться:</p>
-        <QrCode value={joinUrl} size={140} />
-        <a href={joinUrl} className="text-xs text-muted-foreground underline">
-          {joinUrl}
-        </a>
-      </section>
+        <ScoreChart players={full.players} gameLength={full.config.gameLength} />
+        <TopTable players={full.players} />
+        <footer className="mt-10 text-xs text-muted-foreground">Research 2.0</footer>
+      </div>
     </main>
   );
 }
 
-function formatMetric(value: number | null, digits = 0) {
-  if (value === null || !Number.isFinite(value)) return "—";
-  return value.toFixed(digits);
+function ScoreChart({ players, gameLength }: { players: Player[]; gameLength: number }) {
+  const [focus, setFocus] = useState<string | null>(null);
+  const data = useMemo(() => {
+    const rows: Record<string, number>[] = [];
+    for (let c = 0; c <= gameLength; c++) {
+      const row: Record<string, number> = { cycle: c };
+      for (const p of players) {
+        if (c <= p.cycleScores.length) row[p.id] = p.cycleScores.slice(0, c).reduce((a, b) => a + b, 0);
+      }
+      rows.push(row);
+    }
+    return rows;
+  }, [players, gameLength]);
+  const colored = [...players].sort((a, b) => (a.colorIndex === null ? 0 : 1) - (b.colorIndex === null ? 0 : 1));
+
+  return (
+    <section className="mt-6 rounded-xl border border-input bg-card p-4">
+      <p className="text-sm font-semibold text-foreground">Динамика очков по циклам</p>
+      <div className="mt-3 h-[360px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+            <XAxis dataKey="cycle" tick={{ fontSize: 12 }} />
+            <YAxis tick={{ fontSize: 12 }} />
+            <Tooltip
+              content={({ active, label }) =>
+                active ? (
+                  <div className="rounded-md border border-input bg-card px-2 py-1 text-xs">Цикл {label}</div>
+                ) : null
+              }
+            />
+            {colored.map((p) => {
+              const color = p.colorIndex === null ? "var(--muted-foreground)" : PALETTE[p.colorIndex % PALETTE.length];
+              const dim = focus !== null && focus !== p.id;
+              return (
+                <Line
+                  key={p.id}
+                  dataKey={p.id}
+                  name={p.name}
+                  stroke={color}
+                  strokeOpacity={dim ? 0.15 : p.colorIndex === null ? 0.45 : 1}
+                  strokeWidth={focus === p.id ? 4 : p.colorIndex === null ? 1.5 : 2.5}
+                  dot={false}
+                  isAnimationActive={false}
+                  connectNulls
+                />
+              );
+            })}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {players.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => setFocus((f) => (f === p.id ? null : p.id))}
+            className={`flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs ${
+              focus === p.id ? "border-foreground text-foreground" : "border-input text-muted-foreground"
+            }`}
+          >
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{
+                backgroundColor:
+                  p.colorIndex === null ? "var(--muted-foreground)" : PALETTE[p.colorIndex % PALETTE.length],
+              }}
+            />
+            {p.name}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
 }
 
-function FinalSummary({ summary }: { summary: NonNullable<HostView["summary"]> }) {
+function Bench({ value, med, low }: { value: number | null; med: number | null; low: number | null }) {
   return (
-    <section className="mt-4 overflow-auto rounded-xl border border-input bg-card">
-      <div className="border-b border-input px-4 py-3">
-        <p className="text-sm font-semibold text-foreground">Финальные итоги игры</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {summary.allFinished ? "Все игроки завершили игру." : "Итоги по текущему состоянию игроков."}
-        </p>
-      </div>
-      <table className="w-full text-left text-sm">
+    <span className="tabular-nums">
+      <span className="font-bold text-success">{fmt(value)}</span>
+      <span className="text-muted-foreground"> / </span>
+      <span className="font-semibold text-foreground">{fmt(med)}</span>
+      <span className="text-muted-foreground"> / </span>
+      <span className="font-semibold text-destructive">{fmt(low)}</span>
+    </span>
+  );
+}
+
+function TopTable({ players }: { players: Player[] }) {
+  const sorted = [...players].sort((a, b) => b.total - a.total);
+  if (sorted.length === 0) return null;
+  const cutoff = sorted[Math.min(9, sorted.length - 1)]!.total;
+  const top = sorted.filter((p, i) => i < 10 || p.total === cutoff);
+  const totals = players.map((p) => p.total);
+  const avgs = players.filter((p) => p.cycleScores.length > 0).map((p) => p.total / p.cycleScores.length);
+  const tm = median(totals);
+  const tw = worstQuartileMean(totals);
+  const am = median(avgs);
+  const aw = worstQuartileMean(avgs);
+
+  return (
+    <section className="mt-6 rounded-xl border border-input bg-card p-4">
+      <p className="text-sm font-semibold text-foreground">Топ-10</p>
+      <p className="text-xs text-muted-foreground">игрок / медиана / 25% худших</p>
+      <table className="mt-3 w-full text-left text-sm">
         <thead className="text-xs text-muted-foreground">
-          <tr className="border-b border-input">
-            <th className="px-4 py-2 font-medium">Место</th>
-            <th className="px-4 py-2 font-medium">Игрок</th>
-            <th className="px-4 py-2 text-right font-medium">Очки</th>
-            <th className="px-4 py-2 text-right font-medium">Очки/цикл</th>
+          <tr>
+            <th className="py-1 font-medium">Место</th>
+            <th className="py-1 font-medium">Игрок</th>
+            <th className="py-1 font-medium">Очки</th>
+            <th className="py-1 font-medium">Очки за цикл</th>
           </tr>
         </thead>
         <tbody>
-          {summary.top.map((player) => (
-            <tr key={player.id} className="border-b border-input/50">
-              <td className="px-4 py-2 font-semibold tabular-nums text-foreground">{player.rank}</td>
-              <td className="px-4 py-2 font-semibold text-foreground">{player.name}</td>
-              <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
-                <MetricComparison
-                  player={player.score}
-                  median={summary.scoreMedian}
-                  lowerQuartile={summary.scoreWorstQuartileMean}
-                  digits={1}
-                />
+          {top.map((p) => (
+            <tr key={p.id} className="border-t border-border">
+              <td className="py-1.5 font-semibold tabular-nums">{p.rank}</td>
+              <td className="py-1.5">{p.name}</td>
+              <td className="py-1.5">
+                <Bench value={p.total} med={tm} low={tw} />
               </td>
-              <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
-                <MetricComparison
-                  player={player.avgPerCompletedCycle}
-                  median={summary.avgPerCompletedCycleMedian}
-                  lowerQuartile={summary.avgPerCompletedCycleWorstQuartileMean}
-                  digits={2}
-                />
+              <td className="py-1.5">
+                <Bench value={p.cycleScores.length ? p.total / p.cycleScores.length : null} med={am} low={aw} />
               </td>
             </tr>
           ))}
-          {summary.top.length === 0 ? (
-            <tr>
-              <td colSpan={4} className="px-4 py-4 text-sm text-muted-foreground">
-                Результатов пока нет.
-              </td>
-            </tr>
-          ) : null}
         </tbody>
       </table>
     </section>
   );
 }
 
-function MetricComparison({
-  player,
-  median,
-  lowerQuartile,
-  digits,
-}: {
-  player: number | null;
-  median: number | null;
-  lowerQuartile: number | null;
-  digits: number;
-}) {
+function OfflineBadge() {
   return (
-    <span aria-label="Игрок / медиана / среднее нижней четверти">
-      <strong className="text-emerald-700">{formatMetric(player, digits)}</strong>
-      <span className="text-foreground"> / {formatMetric(median, digits)} / </span>
-      <span className="font-semibold text-destructive">{formatMetric(lowerQuartile, digits)}</span>
-    </span>
+    <p className="mt-3 inline-block rounded-md bg-muted px-2 py-1 text-xs font-semibold text-muted-foreground">
+      Переподключение…
+    </p>
   );
 }
 
-/**
- * Подсказка графика: при 30 игроках стандартный список не помещается на экран,
- * поэтому показываем игроков в несколько колонок, по убыванию очков.
- */
-function ScoreTooltip(props: {
-  active?: boolean;
-  label?: string | number;
-  payload?: { name?: string; value?: number | string | null; color?: string }[];
-}) {
-  const { active, label, payload } = props;
-  if (!active || !payload || payload.length === 0) return null;
-  const rows = payload
-    .filter((item) => typeof item.value === "number")
-    .map((item) => ({ name: item.name ?? "", value: item.value as number, color: item.color }))
-    .sort((a, b) => b.value - a.value);
-  if (rows.length === 0) return null;
-
-  const columns = rows.length > 16 ? "grid-cols-3" : rows.length > 8 ? "grid-cols-2" : "grid-cols-1";
-
+function Centered({ children }: { children: React.ReactNode }) {
   return (
-    <div className="max-w-[92vw] rounded-lg border border-input bg-card/95 p-2 shadow-lg backdrop-blur">
-      <p className="mb-1 text-xs font-semibold text-foreground">Цикл {label}</p>
-      <div className={`grid gap-x-3 gap-y-0.5 text-[11px] tabular-nums ${columns}`}>
-        {rows.map((row) => (
-          <div key={row.name} className="flex items-center gap-1.5">
-            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
-            <span className="max-w-[9rem] truncate text-muted-foreground">{row.name}</span>
-            <span className="ml-auto font-semibold text-foreground">{row.value}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ConfigForm({
-  value,
-  onChange,
-}: {
-  value: { researchMoves: number; developmentMoves: number; gameLength: number };
-  onChange: (next: { researchMoves: number; developmentMoves: number; gameLength: number }) => void;
-}) {
-  const field = (
-    label: string,
-    key: keyof typeof value,
-    min: number,
-    max: number,
-    hint: string,
-  ) => (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs font-semibold text-foreground">{label}</span>
-      <input
-        type="number"
-        min={min}
-        max={max}
-        value={value[key]}
-        onChange={(e) => onChange({ ...value, [key]: Number(e.target.value) })}
-        className="h-10 rounded-lg border border-input bg-card px-3 text-sm"
-      />
-      <span className="text-[11px] text-muted-foreground">{hint}</span>
-    </label>
-  );
-
-  return (
-    <div className="grid gap-3 rounded-2xl border border-input bg-card p-4 sm:grid-cols-3">
-      {field("Исследований в цикле", "researchMoves", 0, 9, "0–9")}
-      {field("Разработок в цикле", "developmentMoves", 0, 9, "0–9")}
-      {field("Циклов в игре", "gameLength", 15, 40, "15–40")}
-    </div>
+    <main className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="w-full max-w-md">{children}</div>
+    </main>
   );
 }
