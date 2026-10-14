@@ -1,0 +1,65 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  FINISHED_TTL_MS,
+  IDLE_TTL_MS,
+  awardTopColor,
+  cleanupRooms,
+  createRoom,
+  finishRoom,
+  joinRoom,
+  reportProgress,
+  rooms,
+  startRoom,
+} from "./rooms.server";
+
+beforeEach(() => {
+  for (const k of [...rooms.keys()]) rooms.delete(k);
+});
+
+describe("rooms isolation", () => {
+  it("creating a second room keeps the first", () => {
+    const a = createRoom({ gameLength: 15 });
+    const p = joinRoom(a, "Аня");
+    const b = createRoom();
+    expect(rooms.size).toBe(2);
+    expect(rooms.get(a.code)?.players[0].token).toBe(p.token);
+    expect(rooms.get(b.code)?.players).toHaveLength(0);
+    expect(a.hostToken).not.toBe(b.hostToken);
+    expect(a.config.gameLength).toBe(15);
+  });
+});
+
+describe("TTL cleanup", () => {
+  it("removes idle >12h and finished >2h rooms", () => {
+    const now = Date.now();
+    const fresh = createRoom(undefined, now);
+    const idle = createRoom(undefined, now - IDLE_TTL_MS - 1000);
+    const done = createRoom(undefined, now - FINISHED_TTL_MS - 1000);
+    finishRoom(done);
+    const doneRecent = createRoom(undefined, now - 1000);
+    finishRoom(doneRecent);
+    cleanupRooms(now);
+    expect(rooms.has(fresh.code)).toBe(true);
+    expect(rooms.has(idle.code)).toBe(false);
+    expect(rooms.has(done.code)).toBe(false);
+    expect(rooms.has(doneRecent.code)).toBe(true);
+  });
+});
+
+describe("awardTopColor", () => {
+  it("assigns a color on entering top-3 and keeps it after dropping out", () => {
+    const r = createRoom();
+    const ps = ["A", "B", "C", "D"].map((n) => joinRoom(r, n));
+    startRoom(r);
+    reportProgress(r, ps[0], { cycleScores: [5] });
+    reportProgress(r, ps[1], { cycleScores: [4] });
+    reportProgress(r, ps[2], { cycleScores: [3] });
+    expect(ps.slice(0, 3).map((p) => p.colorIndex)).toEqual([0, 1, 2]);
+    expect(ps[3].colorIndex).toBeNull();
+
+    reportProgress(r, ps[3], { cycleScores: [10] });
+    expect(ps[3].colorIndex).toBe(3);
+    expect(ps[2].colorIndex).toBe(2); // dropped out of top-3, keeps color
+    expect(awardTopColor(r, ps[2])).toBe(2);
+  });
+});
