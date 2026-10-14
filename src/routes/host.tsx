@@ -71,7 +71,7 @@ function readSession(): { room: string; hostToken: string } | null {
 }
 
 function publicOrigin() {
-  const env = import.meta.env.VITE_PUBLIC_ORIGIN as string | undefined;
+  const env = import.meta.env["VITE_PUBLIC_ORIGIN"] as string | undefined;
   return env || window.location.origin;
 }
 

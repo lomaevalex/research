@@ -85,7 +85,8 @@ export const reportProgress = (
   room: string,
   token: string,
   data: { cycleScores: number[]; finished?: boolean },
-) => post<PhaseVersion>({ action: "report", room, token, ...data });
+  o?: Parameters<typeof apiFetch>[2],
+) => post<PhaseVersion>({ action: "report", room, token, ...data }, o);
 
 export const getRoomStatus = (room: string, token?: string, o?: Parameters<typeof apiFetch>[2]) =>
   apiFetch<
