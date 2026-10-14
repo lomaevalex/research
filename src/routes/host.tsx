@@ -318,7 +318,7 @@ function Host() {
             </ul>
           ) : null}
           {error ? <p className="mt-4 text-sm font-semibold text-destructive">{error}</p> : null}
-          <footer className="mt-10 text-xs text-muted-foreground">Research 1.4</footer>
+          <footer className="mt-10 text-xs text-muted-foreground">Research 1.5</footer>
         </div>
       </main>
     );
@@ -378,7 +378,7 @@ function Host() {
 
         <ScoreChart players={full.players} gameLength={full.config.gameLength} />
         <TopTable players={full.players} />
-        <footer className="mt-10 text-xs text-muted-foreground">Research 1.4</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Research 1.5</footer>
       </div>
     </main>
   );
