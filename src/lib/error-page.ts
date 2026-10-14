@@ -1,22 +1,4 @@
-function escapeHtml(v: string): string {
-  return v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-
-function describe(error: unknown): string {
-  if (error instanceof Error) return error.stack ?? `${error.name}: ${error.message}`;
-  if (typeof error === "string") return error;
-  try {
-    return JSON.stringify(error) ?? String(error);
-  } catch {
-    return String(error);
-  }
-}
-
-export function renderErrorPage(error?: unknown): string {
-  const details =
-    error === undefined
-      ? ""
-      : `<pre style="text-align:left;white-space:pre-wrap;word-break:break-word;background:#f3f4f6;border:1px solid #e5e7eb;border-radius:0.375rem;padding:0.75rem;font:12px/1.4 ui-monospace,monospace;margin:0 0 1.5rem;max-height:50vh;overflow:auto">${escapeHtml(describe(error))}</pre>`;
+export function renderErrorPage(): string {
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -42,7 +24,6 @@ export function renderErrorPage(error?: unknown): string {
         <button class="primary" onclick="location.reload()">Try again</button>
         <a class="secondary" href="/">Go home</a>
       </div>
-      ${details}
     </div>
   </body>
 </html>`;

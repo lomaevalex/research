@@ -89,7 +89,7 @@ export const reportProgress = (
 
 export const getRoomStatus = (room: string, token?: string, o?: Parameters<typeof apiFetch>[2]) =>
   apiFetch<
-    PhaseVersion & { known: number; total: number | null; rank: number | null; cycles: number | null }
+    PhaseVersion & { config: { researchMoves: number; developmentMoves: number; gameLength: number }; known: number; total: number | null; rank: number | null; cycles: number | null }
   >(
     `/api/room?room=${encodeURIComponent(room)}${token ? `&token=${encodeURIComponent(token)}` : ""}`,
     undefined,
