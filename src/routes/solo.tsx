@@ -42,7 +42,7 @@ function Solo() {
         </header>
 
         <GameBoard debug />
-        <footer className="px-2 text-xs text-muted-foreground">Research 2.0</footer>
+        <footer className="px-2 text-xs text-muted-foreground">Research 2.1</footer>
       </div>
     </main>
   );
