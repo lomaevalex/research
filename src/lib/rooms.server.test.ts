@@ -10,6 +10,7 @@ import {
   reportProgress,
   rooms,
   startRoom,
+  type RoomPlayer,
 } from "./rooms.server";
 
 beforeEach(() => {
@@ -22,7 +23,7 @@ describe("rooms isolation", () => {
     const p = joinRoom(a, "Аня");
     const b = createRoom();
     expect(rooms.size).toBe(2);
-    expect(rooms.get(a.code)?.players[0].token).toBe(p.token);
+    expect(rooms.get(a.code)?.players[0]?.token).toBe(p.token);
     expect(rooms.get(b.code)?.players).toHaveLength(0);
     expect(a.hostToken).not.toBe(b.hostToken);
     expect(a.config.gameLength).toBe(15);
@@ -49,7 +50,9 @@ describe("TTL cleanup", () => {
 describe("awardTopColor", () => {
   it("assigns a color on entering top-3 and keeps it after dropping out", () => {
     const r = createRoom();
-    const ps = ["A", "B", "C", "D"].map((n) => joinRoom(r, n));
+    const [a, b, c, d] = ["A", "B", "C", "D"].map((n) => joinRoom(r, n)) as [
+      RoomPlayer, RoomPlayer, RoomPlayer, RoomPlayer];
+    const ps = [a, b, c, d] as const;
     startRoom(r);
     reportProgress(r, ps[0], { cycleScores: [5] });
     reportProgress(r, ps[1], { cycleScores: [4] });

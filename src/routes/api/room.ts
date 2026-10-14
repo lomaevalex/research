@@ -44,7 +44,10 @@ export const Route = createFileRoute("/api/room")({
       },
       POST: async ({ request }) => {
         try {
-          const body = (await request.json().catch(() => ({}))) as Record<string, any>;
+          const body = (await request.json().catch(() => ({}))) as {
+            action?: string; config?: Record<string, number>; room?: string; name?: string;
+            hostToken?: string; token?: string; cycleScores?: unknown; finished?: unknown;
+          };
           const action = String(body.action ?? "");
           if (action === "create") {
             const room = createRoom(body.config);
