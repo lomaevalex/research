@@ -263,7 +263,7 @@ function PlayRoom({ room }: { room: string }) {
           locked={status.phase === "finished"}
           onChange={onChange}
         />
-        <footer className="px-2 text-xs text-muted-foreground">Research 2.1</footer>
+        <footer className="px-2 text-xs text-muted-foreground">Research 1.4</footer>
       </div>
     </main>
   );
@@ -283,7 +283,7 @@ function Shell({ title, children }: { title: string; children?: React.ReactNode 
       <div className="mx-auto flex w-full max-w-sm flex-col gap-4">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
         {children}
-        <footer className="mt-6 text-xs text-muted-foreground">Research 2.1</footer>
+        <footer className="mt-6 text-xs text-muted-foreground">Research 1.4</footer>
       </div>
     </main>
   );
