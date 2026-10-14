@@ -15,19 +15,6 @@ import { Route as HostRouteImport } from './routes/host'
 import { Route as PlayRouteImport } from './routes/play'
 import { Route as SoloRouteImport } from './routes/solo'
 import { Route as ApiRoomRouteImport } from './routes/api/room'
-import { Route as ApiGameReleaseRouteImport } from './routes/api/game/release'
-import { Route as ApiGameResearchRouteImport } from './routes/api/game/research'
-import { Route as ApiGameRestartRouteImport } from './routes/api/game/restart'
-import { Route as ApiGameRevealRouteImport } from './routes/api/game/reveal'
-import { Route as ApiGameStateRouteImport } from './routes/api/game/state'
-import { Route as ApiHostCreateRouteImport } from './routes/api/host/create'
-import { Route as ApiHostFinishRouteImport } from './routes/api/host/finish'
-import { Route as ApiHostStartRouteImport } from './routes/api/host/start'
-import { Route as ApiHostStateRouteImport } from './routes/api/host/state'
-import { Route as ApiPlayerJoinRouteImport } from './routes/api/player/join'
-import { Route as ApiPlayerReleaseRouteImport } from './routes/api/player/release'
-import { Route as ApiPlayerResearchRouteImport } from './routes/api/player/research'
-import { Route as ApiPlayerStateRouteImport } from './routes/api/player/state'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -59,71 +46,6 @@ const ApiRoomRoute = ApiRoomRouteImport.update({
   path: '/api/room',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiGameReleaseRoute = ApiGameReleaseRouteImport.update({
-  id: '/api/game/release',
-  path: '/api/game/release',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiGameResearchRoute = ApiGameResearchRouteImport.update({
-  id: '/api/game/research',
-  path: '/api/game/research',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiGameRestartRoute = ApiGameRestartRouteImport.update({
-  id: '/api/game/restart',
-  path: '/api/game/restart',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiGameRevealRoute = ApiGameRevealRouteImport.update({
-  id: '/api/game/reveal',
-  path: '/api/game/reveal',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiGameStateRoute = ApiGameStateRouteImport.update({
-  id: '/api/game/state',
-  path: '/api/game/state',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiHostCreateRoute = ApiHostCreateRouteImport.update({
-  id: '/api/host/create',
-  path: '/api/host/create',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiHostFinishRoute = ApiHostFinishRouteImport.update({
-  id: '/api/host/finish',
-  path: '/api/host/finish',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiHostStartRoute = ApiHostStartRouteImport.update({
-  id: '/api/host/start',
-  path: '/api/host/start',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiHostStateRoute = ApiHostStateRouteImport.update({
-  id: '/api/host/state',
-  path: '/api/host/state',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPlayerJoinRoute = ApiPlayerJoinRouteImport.update({
-  id: '/api/player/join',
-  path: '/api/player/join',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPlayerReleaseRoute = ApiPlayerReleaseRouteImport.update({
-  id: '/api/player/release',
-  path: '/api/player/release',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPlayerResearchRoute = ApiPlayerResearchRouteImport.update({
-  id: '/api/player/research',
-  path: '/api/player/research',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPlayerStateRoute = ApiPlayerStateRouteImport.update({
-  id: '/api/player/state',
-  path: '/api/player/state',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -132,19 +54,6 @@ export interface FileRoutesByFullPath {
   '/play': typeof PlayRoute
   '/solo': typeof SoloRoute
   '/api/room': typeof ApiRoomRoute
-  '/api/game/release': typeof ApiGameReleaseRoute
-  '/api/game/research': typeof ApiGameResearchRoute
-  '/api/game/restart': typeof ApiGameRestartRoute
-  '/api/game/reveal': typeof ApiGameRevealRoute
-  '/api/game/state': typeof ApiGameStateRoute
-  '/api/host/create': typeof ApiHostCreateRoute
-  '/api/host/finish': typeof ApiHostFinishRoute
-  '/api/host/start': typeof ApiHostStartRoute
-  '/api/host/state': typeof ApiHostStateRoute
-  '/api/player/join': typeof ApiPlayerJoinRoute
-  '/api/player/release': typeof ApiPlayerReleaseRoute
-  '/api/player/research': typeof ApiPlayerResearchRoute
-  '/api/player/state': typeof ApiPlayerStateRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -153,19 +62,6 @@ export interface FileRoutesByTo {
   '/play': typeof PlayRoute
   '/solo': typeof SoloRoute
   '/api/room': typeof ApiRoomRoute
-  '/api/game/release': typeof ApiGameReleaseRoute
-  '/api/game/research': typeof ApiGameResearchRoute
-  '/api/game/restart': typeof ApiGameRestartRoute
-  '/api/game/reveal': typeof ApiGameRevealRoute
-  '/api/game/state': typeof ApiGameStateRoute
-  '/api/host/create': typeof ApiHostCreateRoute
-  '/api/host/finish': typeof ApiHostFinishRoute
-  '/api/host/start': typeof ApiHostStartRoute
-  '/api/host/state': typeof ApiHostStateRoute
-  '/api/player/join': typeof ApiPlayerJoinRoute
-  '/api/player/release': typeof ApiPlayerReleaseRoute
-  '/api/player/research': typeof ApiPlayerResearchRoute
-  '/api/player/state': typeof ApiPlayerStateRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -175,84 +71,13 @@ export interface FileRoutesById {
   '/play': typeof PlayRoute
   '/solo': typeof SoloRoute
   '/api/room': typeof ApiRoomRoute
-  '/api/game/release': typeof ApiGameReleaseRoute
-  '/api/game/research': typeof ApiGameResearchRoute
-  '/api/game/restart': typeof ApiGameRestartRoute
-  '/api/game/reveal': typeof ApiGameRevealRoute
-  '/api/game/state': typeof ApiGameStateRoute
-  '/api/host/create': typeof ApiHostCreateRoute
-  '/api/host/finish': typeof ApiHostFinishRoute
-  '/api/host/start': typeof ApiHostStartRoute
-  '/api/host/state': typeof ApiHostStateRoute
-  '/api/player/join': typeof ApiPlayerJoinRoute
-  '/api/player/release': typeof ApiPlayerReleaseRoute
-  '/api/player/research': typeof ApiPlayerResearchRoute
-  '/api/player/state': typeof ApiPlayerStateRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/debug'
-    | '/host'
-    | '/play'
-    | '/solo'
-    | '/api/room'
-    | '/api/game/release'
-    | '/api/game/research'
-    | '/api/game/restart'
-    | '/api/game/reveal'
-    | '/api/game/state'
-    | '/api/host/create'
-    | '/api/host/finish'
-    | '/api/host/start'
-    | '/api/host/state'
-    | '/api/player/join'
-    | '/api/player/release'
-    | '/api/player/research'
-    | '/api/player/state'
+  fullPaths: '/' | '/debug' | '/host' | '/play' | '/solo' | '/api/room'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/debug'
-    | '/host'
-    | '/play'
-    | '/solo'
-    | '/api/room'
-    | '/api/game/release'
-    | '/api/game/research'
-    | '/api/game/restart'
-    | '/api/game/reveal'
-    | '/api/game/state'
-    | '/api/host/create'
-    | '/api/host/finish'
-    | '/api/host/start'
-    | '/api/host/state'
-    | '/api/player/join'
-    | '/api/player/release'
-    | '/api/player/research'
-    | '/api/player/state'
-  id:
-    | '__root__'
-    | '/'
-    | '/debug'
-    | '/host'
-    | '/play'
-    | '/solo'
-    | '/api/room'
-    | '/api/game/release'
-    | '/api/game/research'
-    | '/api/game/restart'
-    | '/api/game/reveal'
-    | '/api/game/state'
-    | '/api/host/create'
-    | '/api/host/finish'
-    | '/api/host/start'
-    | '/api/host/state'
-    | '/api/player/join'
-    | '/api/player/release'
-    | '/api/player/research'
-    | '/api/player/state'
+  to: '/' | '/debug' | '/host' | '/play' | '/solo' | '/api/room'
+  id: '__root__' | '/' | '/debug' | '/host' | '/play' | '/solo' | '/api/room'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -262,19 +87,6 @@ export interface RootRouteChildren {
   PlayRoute: typeof PlayRoute
   SoloRoute: typeof SoloRoute
   ApiRoomRoute: typeof ApiRoomRoute
-  ApiGameReleaseRoute: typeof ApiGameReleaseRoute
-  ApiGameResearchRoute: typeof ApiGameResearchRoute
-  ApiGameRestartRoute: typeof ApiGameRestartRoute
-  ApiGameRevealRoute: typeof ApiGameRevealRoute
-  ApiGameStateRoute: typeof ApiGameStateRoute
-  ApiHostCreateRoute: typeof ApiHostCreateRoute
-  ApiHostFinishRoute: typeof ApiHostFinishRoute
-  ApiHostStartRoute: typeof ApiHostStartRoute
-  ApiHostStateRoute: typeof ApiHostStateRoute
-  ApiPlayerJoinRoute: typeof ApiPlayerJoinRoute
-  ApiPlayerReleaseRoute: typeof ApiPlayerReleaseRoute
-  ApiPlayerResearchRoute: typeof ApiPlayerResearchRoute
-  ApiPlayerStateRoute: typeof ApiPlayerStateRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -321,97 +133,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRoomRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/game/release': {
-      id: '/api/game/release'
-      path: '/api/game/release'
-      fullPath: '/api/game/release'
-      preLoaderRoute: typeof ApiGameReleaseRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/game/research': {
-      id: '/api/game/research'
-      path: '/api/game/research'
-      fullPath: '/api/game/research'
-      preLoaderRoute: typeof ApiGameResearchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/game/restart': {
-      id: '/api/game/restart'
-      path: '/api/game/restart'
-      fullPath: '/api/game/restart'
-      preLoaderRoute: typeof ApiGameRestartRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/game/reveal': {
-      id: '/api/game/reveal'
-      path: '/api/game/reveal'
-      fullPath: '/api/game/reveal'
-      preLoaderRoute: typeof ApiGameRevealRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/game/state': {
-      id: '/api/game/state'
-      path: '/api/game/state'
-      fullPath: '/api/game/state'
-      preLoaderRoute: typeof ApiGameStateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/host/create': {
-      id: '/api/host/create'
-      path: '/api/host/create'
-      fullPath: '/api/host/create'
-      preLoaderRoute: typeof ApiHostCreateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/host/finish': {
-      id: '/api/host/finish'
-      path: '/api/host/finish'
-      fullPath: '/api/host/finish'
-      preLoaderRoute: typeof ApiHostFinishRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/host/start': {
-      id: '/api/host/start'
-      path: '/api/host/start'
-      fullPath: '/api/host/start'
-      preLoaderRoute: typeof ApiHostStartRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/host/state': {
-      id: '/api/host/state'
-      path: '/api/host/state'
-      fullPath: '/api/host/state'
-      preLoaderRoute: typeof ApiHostStateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/player/join': {
-      id: '/api/player/join'
-      path: '/api/player/join'
-      fullPath: '/api/player/join'
-      preLoaderRoute: typeof ApiPlayerJoinRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/player/release': {
-      id: '/api/player/release'
-      path: '/api/player/release'
-      fullPath: '/api/player/release'
-      preLoaderRoute: typeof ApiPlayerReleaseRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/player/research': {
-      id: '/api/player/research'
-      path: '/api/player/research'
-      fullPath: '/api/player/research'
-      preLoaderRoute: typeof ApiPlayerResearchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/player/state': {
-      id: '/api/player/state'
-      path: '/api/player/state'
-      fullPath: '/api/player/state'
-      preLoaderRoute: typeof ApiPlayerStateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -422,19 +143,6 @@ const rootRouteChildren: RootRouteChildren = {
   PlayRoute: PlayRoute,
   SoloRoute: SoloRoute,
   ApiRoomRoute: ApiRoomRoute,
-  ApiGameReleaseRoute: ApiGameReleaseRoute,
-  ApiGameResearchRoute: ApiGameResearchRoute,
-  ApiGameRestartRoute: ApiGameRestartRoute,
-  ApiGameRevealRoute: ApiGameRevealRoute,
-  ApiGameStateRoute: ApiGameStateRoute,
-  ApiHostCreateRoute: ApiHostCreateRoute,
-  ApiHostFinishRoute: ApiHostFinishRoute,
-  ApiHostStartRoute: ApiHostStartRoute,
-  ApiHostStateRoute: ApiHostStateRoute,
-  ApiPlayerJoinRoute: ApiPlayerJoinRoute,
-  ApiPlayerReleaseRoute: ApiPlayerReleaseRoute,
-  ApiPlayerResearchRoute: ApiPlayerResearchRoute,
-  ApiPlayerStateRoute: ApiPlayerStateRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
