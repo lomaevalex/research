@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { GameBoard } from "@/components/GameBoard";
 import { HowToPlay } from "@/components/HowToPlay";
+import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { getRoomStatus, jitter, joinRoom, reportProgress } from "@/lib/api";
 import type { GameConfig } from "@/lib/game";
 import type { Session } from "@/lib/game-store";
@@ -211,18 +212,21 @@ function PlayRoom({ room }: { room: string }) {
     <main className="min-h-screen bg-background px-1 py-3 sm:px-6 sm:py-8">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-3">
         <header className="sticky top-0 z-20 rounded-xl border border-input bg-card/95 px-3 py-2 backdrop-blur">
-          <button
-            type="button"
-            onClick={() => setMetricsOpen((v) => !v)}
-            className="flex w-full items-center justify-between gap-3 text-left"
-          >
-            <span className="truncate text-base font-bold text-foreground">{ident.name}</span>
-            <span className="flex items-center gap-3 text-sm tabular-nums">
-              <span className="font-bold text-foreground">{mine?.score ?? 0}</span>
-              {status.rank ? <span className="text-muted-foreground">#{status.rank}</span> : null}
-              <span className="text-muted-foreground">{metricsOpen ? "▴" : "▾"}</span>
-            </span>
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setMetricsOpen((v) => !v)}
+              className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
+            >
+              <span className="truncate text-base font-bold text-foreground">{ident.name}</span>
+              <span className="flex items-center gap-3 text-sm tabular-nums">
+                <span className="font-bold text-foreground">{mine?.score ?? 0}</span>
+                {status.rank ? <span className="text-muted-foreground">#{status.rank}</span> : null}
+                <span className="text-muted-foreground">{metricsOpen ? "▴" : "▾"}</span>
+              </span>
+            </button>
+            <ThemeSwitcher />
+          </div>
           {metricsOpen ? (
             <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
               <span className="tabular-nums">
@@ -263,7 +267,7 @@ function PlayRoom({ room }: { room: string }) {
           locked={status.phase === "finished"}
           onChange={onChange}
         />
-        <footer className="px-2 text-xs text-muted-foreground">Research 1.5</footer>
+        <footer className="px-2 text-xs text-muted-foreground">Research 1.6</footer>
       </div>
     </main>
   );
@@ -279,11 +283,14 @@ function OfflineBadge() {
 
 function Shell({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <main className="min-h-screen bg-background px-4 py-10">
+    <main className="relative min-h-screen bg-background px-4 py-10">
+      <div className="absolute right-4 top-3">
+        <ThemeSwitcher />
+      </div>
       <div className="mx-auto flex w-full max-w-sm flex-col gap-4">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
         {children}
-        <footer className="mt-6 text-xs text-muted-foreground">Research 1.5</footer>
+        <footer className="mt-6 text-xs text-muted-foreground">Research 1.6</footer>
       </div>
     </main>
   );

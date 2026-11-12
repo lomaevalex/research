@@ -1,5 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 
+import { ThemeSwitcher } from "@/components/ThemeSwitcher";
+
 const MODES = [
   {
     to: "/solo" as const,
@@ -37,7 +39,10 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+    <main className="relative flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <div className="absolute right-4 top-3">
+        <ThemeSwitcher />
+      </div>
       <div className="w-full max-w-lg">
         <a
           href="https://productgamer.ru"
@@ -71,7 +76,7 @@ function Index() {
           ))}
         </nav>
 
-        <footer className="mt-10 text-xs text-muted-foreground">Research 1.5</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Research 1.6</footer>
       </div>
     </main>
   );

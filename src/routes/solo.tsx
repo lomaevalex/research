@@ -2,6 +2,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 
 import { GameBoard } from "@/components/GameBoard";
 import { HowToPlay } from "@/components/HowToPlay";
+import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 
 export const Route = createFileRoute("/solo")({
   head: () => ({
@@ -38,11 +39,14 @@ function Solo() {
               Одиночная тренировка
             </h1>
           </div>
-          <HowToPlay />
+          <div className="flex shrink-0 items-center gap-2">
+            <HowToPlay />
+            <ThemeSwitcher />
+          </div>
         </header>
 
         <GameBoard debug />
-        <footer className="px-2 text-xs text-muted-foreground">Research 1.5</footer>
+        <footer className="px-2 text-xs text-muted-foreground">Research 1.6</footer>
       </div>
     </main>
   );

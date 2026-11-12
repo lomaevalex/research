@@ -3,6 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
+import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import {
   createRoom,
   finishRoom,
@@ -295,14 +296,17 @@ function Host() {
               </p>
               <h1 className="mt-1 text-3xl font-bold text-foreground">Сбор игроков</h1>
             </div>
-            <button
-              type="button"
-              onClick={() => void onStart()}
-              disabled={busy || full.players.length === 0}
-              className="h-12 rounded-xl bg-primary px-6 text-base font-bold text-primary-foreground disabled:opacity-40"
-            >
-              Старт игры
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void onStart()}
+                disabled={busy || full.players.length === 0}
+                className="h-12 rounded-xl bg-primary px-6 text-base font-bold text-primary-foreground disabled:opacity-40"
+              >
+                Старт игры
+              </button>
+              <ThemeSwitcher />
+            </div>
           </header>
           {offline ? <OfflineBadge /> : null}
 
@@ -354,7 +358,7 @@ function Host() {
             </ul>
           ) : null}
           {error ? <p className="mt-4 text-sm font-semibold text-destructive">{error}</p> : null}
-          <footer className="mt-10 text-xs text-muted-foreground">Research 1.5</footer>
+          <footer className="mt-10 text-xs text-muted-foreground">Research 1.6</footer>
         </div>
       </main>
     );
@@ -407,6 +411,7 @@ function Host() {
                 </button>
               </>
             )}
+            <ThemeSwitcher />
           </div>
         </header>
         {offline ? <OfflineBadge /> : null}
@@ -414,7 +419,7 @@ function Host() {
 
         <ScoreChart players={full.players} gameLength={full.config.gameLength} />
         <TopTable players={full.players} />
-        <footer className="mt-10 text-xs text-muted-foreground">Research 1.5</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Research 1.6</footer>
       </div>
     </main>
   );
@@ -562,7 +567,10 @@ function OfflineBadge() {
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
+    <main className="relative flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="absolute right-4 top-3">
+        <ThemeSwitcher />
+      </div>
       <div className="w-full max-w-md">{children}</div>
     </main>
   );
