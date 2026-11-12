@@ -210,7 +210,7 @@ function PlayRoom({ room }: { room: string }) {
 
   return (
     <main className="min-h-screen bg-background px-1 py-3 sm:px-6 sm:py-8">
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-3">
+      <div className="mx-auto flex w-full max-w-sm flex-col gap-3">
         <header className="sticky top-0 z-20 rounded-xl border border-input bg-card/95 px-3 py-2 backdrop-blur">
           <div className="flex items-center gap-1">
             <button
@@ -267,7 +267,7 @@ function PlayRoom({ room }: { room: string }) {
           locked={status.phase === "finished"}
           onChange={onChange}
         />
-        <footer className="px-2 text-xs text-muted-foreground">Research 1.6</footer>
+        <footer className="px-2 text-xs text-muted-foreground">Research 1.7</footer>
       </div>
     </main>
   );
@@ -290,7 +290,7 @@ function Shell({ title, children }: { title: string; children?: React.ReactNode 
       <div className="mx-auto flex w-full max-w-sm flex-col gap-4">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
         {children}
-        <footer className="mt-6 text-xs text-muted-foreground">Research 1.6</footer>
+        <footer className="mt-6 text-xs text-muted-foreground">Research 1.7</footer>
       </div>
     </main>
   );

@@ -108,15 +108,6 @@ export function GameBoard({
     run(() => release(session, selected, session.moveSeq));
   };
 
-  const onRestart = () => {
-    const s = newLocalSession(config);
-    setSession(s);
-    setSelected(null);
-    setMessage(null);
-    setDebugOpen(false);
-    commit(s);
-  };
-
   const onToggleReveal = () => setDebugOpen((v) => !v);
   const debugBoard = debug && debugOpen && session ? session.board : null;
   const debugIntervals = debugBoard && session ? intervalStats(session) : [];
@@ -288,15 +279,6 @@ export function GameBoard({
           <p className="text-base font-bold text-foreground">
             Игра окончена. Итоговый счёт: {state?.score ?? 0}
           </p>
-          {!ident ? (
-            <button
-              type="button"
-              onClick={onRestart}
-              className="mt-3 inline-flex h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
-            >
-              Новая игра
-            </button>
-          ) : null}
         </div>
       ) : null}
 
@@ -310,16 +292,6 @@ export function GameBoard({
           >
             {debugBoard ? "Скрыть поле (отладка)" : "Открыть всё (отладка)"}
           </button>
-          {!finished ? (
-            <button
-              type="button"
-              onClick={onRestart}
-              disabled={busy}
-              className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground"
-            >
-              Новая игра
-            </button>
-          ) : null}
         </div>
       ) : null}
 

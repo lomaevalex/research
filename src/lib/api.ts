@@ -70,7 +70,7 @@ export const createRoom = (config?: RoomConfigInput) =>
   post<PhaseVersion & { room: string; hostToken: string }>({ action: "create", config });
 
 export const joinRoom = (room: string, name: string) =>
-  post<PhaseVersion & { token: string; name: string }>({ action: "join", room, name });
+  post<PhaseVersion & { token: string; name: string; reconnected: boolean }>({ action: "join", room, name });
 
 export const startRoom = (room: string, hostToken: string, config?: RoomConfigInput) =>
   post<PhaseVersion>({ action: "start", room, hostToken, config });

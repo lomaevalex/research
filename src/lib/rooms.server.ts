@@ -134,8 +134,12 @@ export function findPlayer(room: Room, token: unknown): RoomPlayer {
   return p;
 }
 
+function normalizeName(raw: string): string {
+  return raw.trim().slice(0, 40) || "Игрок";
+}
+
 function uniqueName(room: Room, raw: string): string {
-  const base = raw.trim().slice(0, 40) || "Игрок";
+  const base = normalizeName(raw);
   const names = new Set(room.players.map((p) => p.name));
   if (!names.has(base)) return base;
   let i = 2;
@@ -143,12 +147,19 @@ function uniqueName(room: Room, raw: string): string {
   return `${base} (${i})`;
 }
 
-export function joinRoom(room: Room, name: string, now = Date.now()): RoomPlayer {
+export function joinRoom(
+  room: Room,
+  name: string,
+  now = Date.now(),
+): { player: RoomPlayer; reconnected: boolean } {
+  const normalized = normalizeName(String(name ?? ""));
+  const existing = room.players.find((player) => player.name === normalized);
+  if (existing) return { player: existing, reconnected: true };
   if (room.phase === "finished") throw new RoomError(409, "Игра уже завершена");
   const player: RoomPlayer = {
     id: randomToken(8),
     token: randomToken(),
-    name: uniqueName(room, String(name ?? "")),
+    name: uniqueName(room, normalized),
     cycleScores: [],
     total: 0,
     finished: false,
@@ -157,7 +168,7 @@ export function joinRoom(room: Room, name: string, now = Date.now()): RoomPlayer
   };
   room.players.push(player);
   room.version++;
-  return player;
+  return { player, reconnected: false };
 }
 
 export function startRoom(room: Room, config?: Partial<RoomConfig>) {

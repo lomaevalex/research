@@ -61,8 +61,14 @@ export const Route = createFileRoute("/api/room")({
           const room = getRoom(String(body.room ?? ""));
           switch (action) {
             case "join": {
-              const p = joinRoom(room, String(body.name ?? ""));
-              return json({ token: p.token, name: p.name, phase: room.phase, version: room.version });
+              const { player, reconnected } = joinRoom(room, String(body.name ?? ""));
+              return json({
+                token: player.token,
+                name: player.name,
+                phase: room.phase,
+                version: room.version,
+                reconnected,
+              });
             }
             case "start":
               requireHost(room, body.hostToken);

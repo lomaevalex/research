@@ -5,6 +5,17 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
   createRoom,
   finishRoom,
   getRoomFull,
@@ -32,7 +43,7 @@ type Full = {
   players: Player[];
 };
 
-const SESSION_KEY = "research-host-session";
+const SESSION_KEY = "research-active-host";
 const PALETTE = [
   "#16a34a", "#2563eb", "#dc2626", "#ea580c", "#9333ea",
   "#0891b2", "#db2777", "#65a30d", "#0f766e", "#b45309",
@@ -63,16 +74,31 @@ export const Route = createFileRoute("/host")({
   component: Host,
 });
 
-function readSession(): { room: string; hostToken: string } | null {
+type HostSession = { room: string; hostToken: string };
+
+function parseSession(raw: string | null): HostSession | null {
+  if (!raw) return null;
   try {
-    return JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "null");
+    const value = JSON.parse(raw) as Partial<HostSession>;
+    return typeof value.room === "string" && typeof value.hostToken === "string"
+      ? { room: value.room, hostToken: value.hostToken }
+      : null;
   } catch {
     return null;
   }
 }
 
+function saveSession(room: string, hostToken: string) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ room, hostToken }));
+  localStorage.setItem(`research-host-${room}`, hostToken);
+}
+
+function readSession(): HostSession | null {
+  return parseSession(localStorage.getItem(SESSION_KEY));
+}
+
 function clearSession() {
-  sessionStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(SESSION_KEY);
 }
 
 function publicOrigin() {
@@ -117,13 +143,12 @@ function Host() {
       setError(res.error);
       return;
     }
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ room: res.data.room, hostToken: res.data.hostToken }));
-    sessionStorage.setItem(`research-host-${res.data.room}`, res.data.hostToken);
+    saveSession(res.data.room, res.data.hostToken);
     setFull(null);
     void navigate({ to: "/host", search: { room: res.data.room }, replace: true });
   }, [form, navigate]);
 
-  // Привязка к комнате из URL, восстановление из sessionStorage или создание новой.
+  // Привязка к комнате из URL, восстановление из localStorage или создание новой.
   useEffect(() => {
     if (!room) {
       const saved = readSession();
@@ -133,11 +158,11 @@ function Host() {
     }
     const saved = readSession();
     const token =
-      sessionStorage.getItem(`research-host-${room}`) ?? (saved?.room === room ? saved.hostToken : null);
+      localStorage.getItem(`research-host-${room}`) ?? (saved?.room === room ? saved.hostToken : null);
     if (token) {
       setHostToken(token);
       setNoAccess(false);
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ room, hostToken: token }));
+      saveSession(room, token);
     } else setNoAccess(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room]);
@@ -174,6 +199,16 @@ function Host() {
     };
   }, [room, hostToken, lost, nonce]);
 
+  useEffect(() => {
+    if (full?.phase !== "playing") return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [full?.phase]);
+
   const onStart = async () => {
     if (!hostToken || busy) return;
     setBusy(true);
@@ -185,7 +220,6 @@ function Host() {
 
   const onFinish = async () => {
     if (!hostToken || busy) return;
-    if (!window.confirm("Завершить игру для всех участников?")) return;
     setBusy(true);
     const res = await finishRoom(room, hostToken);
     if (!res.ok) setError(res.error);
@@ -216,7 +250,7 @@ function Host() {
     );
   }
 
-  if (lost) {
+  if (lost && full) {
     return (
       <Centered>
         <h1 className="text-2xl font-bold text-foreground">Связь с сервером потеряна</h1>
@@ -252,7 +286,7 @@ function Host() {
   }
 
   if (!full) {
-    if (offline && room) {
+    if ((offline || lost) && room) {
       return (
         <Centered>
           <p className="text-sm text-muted-foreground">
@@ -261,7 +295,11 @@ function Host() {
           <div className="mt-6 flex gap-2">
             <button
               type="button"
-              onClick={() => void newGame()}
+              onClick={() => {
+                setLost(false);
+                setOffline(false);
+                void newGame();
+              }}
               className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
             >
               Создать новую комнату
@@ -358,7 +396,7 @@ function Host() {
             </ul>
           ) : null}
           {error ? <p className="mt-4 text-sm font-semibold text-destructive">{error}</p> : null}
-          <footer className="mt-10 text-xs text-muted-foreground">Research 1.6</footer>
+          <footer className="mt-10 text-xs text-muted-foreground">Research 1.7</footer>
         </div>
       </main>
     );
@@ -389,14 +427,35 @@ function Host() {
               </div>
             ) : null}
             {full.phase === "playing" ? (
-              <button
-                type="button"
-                onClick={() => void onFinish()}
-                disabled={busy}
-                className="h-11 rounded-xl border border-destructive px-4 text-sm font-semibold text-destructive"
-              >
-                Завершить игру
-              </button>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="h-11 rounded-xl border border-destructive px-4 text-sm font-semibold text-destructive"
+                  >
+                    Завершить игру
+                  </button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Завершить игру для всех участников?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Игроки больше не смогут делать ходы и увидят итоги партии.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Отмена</AlertDialogCancel>
+                    <AlertDialogAction
+                      disabled={busy}
+                      onClick={() => void onFinish()}
+                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    >
+                      Завершить игру
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             ) : (
               <>
                 <Link to="/" className="inline-flex h-11 items-center rounded-xl border border-input px-4 text-sm font-semibold">
@@ -419,7 +478,7 @@ function Host() {
 
         <ScoreChart players={full.players} gameLength={full.config.gameLength} />
         <TopTable players={full.players} />
-        <footer className="mt-10 text-xs text-muted-foreground">Research 1.6</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Research 1.7</footer>
       </div>
     </main>
   );

@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { GameBoard } from "@/components/GameBoard";
 import { HowToPlay } from "@/components/HowToPlay";
@@ -27,26 +28,37 @@ export const Route = createFileRoute("/solo")({
 });
 
 function Solo() {
+  const [resetNonce, setResetNonce] = useState(0);
+
   return (
     <main className="min-h-screen bg-background px-1 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
-        <header className="flex items-start justify-between gap-3 px-2">
-          <div className="space-y-1">
+        <header className="flex flex-col gap-3 px-2">
+          <div className="flex items-center justify-between gap-3">
             <Link to="/" className="text-xs text-muted-foreground transition-colors hover:text-foreground">
               ← На главную
             </Link>
+            <div className="flex shrink-0 items-center gap-2">
+              <HowToPlay />
+              <ThemeSwitcher />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               Одиночная тренировка
             </h1>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <HowToPlay />
-            <ThemeSwitcher />
+            <button
+              type="button"
+              onClick={() => setResetNonce((value) => value + 1)}
+              className="inline-flex h-9 items-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Начать заново
+            </button>
           </div>
         </header>
 
-        <GameBoard debug />
-        <footer className="px-2 text-xs text-muted-foreground">Research 1.6</footer>
+        <GameBoard key={resetNonce} debug />
+        <footer className="px-2 text-xs text-muted-foreground">Research 1.7</footer>
       </div>
     </main>
   );
