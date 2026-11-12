@@ -84,13 +84,13 @@ export const deleteRoom = (room: string, hostToken: string) =>
 export const reportProgress = (
   room: string,
   token: string,
-  data: { cycleScores: number[]; finished?: boolean },
+  data: { cycleScores: number[]; finished?: boolean; metric?: import("./analytics").CycleMetric },
   o?: Parameters<typeof apiFetch>[2],
 ) => post<PhaseVersion>({ action: "report", room, token, ...data }, o);
 
 export const getRoomStatus = (room: string, token?: string, o?: Parameters<typeof apiFetch>[2]) =>
   apiFetch<
-    PhaseVersion & { config: { researchMoves: number; developmentMoves: number; gameLength: number }; known: number; total: number | null; rank: number | null; cycles: number | null }
+    PhaseVersion & { config: { researchMoves: number; developmentMoves: number; gameLength: number }; known: number; total: number | null; rank: number | null; cycles: number | null; metrics: import("./analytics").CycleMetric[] }
   >(
     `/api/room?room=${encodeURIComponent(room)}${token ? `&token=${encodeURIComponent(token)}` : ""}`,
     undefined,

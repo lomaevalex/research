@@ -5,9 +5,10 @@ import { GameBoard } from "@/components/GameBoard";
 import { HowToPlay } from "@/components/HowToPlay";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { getRoomStatus, jitter, joinRoom, reportProgress } from "@/lib/api";
+import { formatMetric, type CycleMetric } from "@/lib/analytics";
 import type { GameConfig } from "@/lib/game";
 import type { Session } from "@/lib/game-store";
-import { cycleScores, isFinished } from "@/lib/local-game";
+import { cycleScores, isFinished, sessionMetric } from "@/lib/local-game";
 
 export const Route = createFileRoute("/play")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -34,7 +35,16 @@ export const Route = createFileRoute("/play")({
 
 type Phase = "lobby" | "playing" | "finished";
 type Identity = { token: string; name: string };
-type Status = { phase: Phase; version: number; config: GameConfig; rank: number | null; known: number; total: number | null };
+type Status = {
+  phase: Phase;
+  version: number;
+  config: GameConfig;
+  rank: number | null;
+  known: number;
+  total: number | null;
+  cycles: number | null;
+  metrics: CycleMetric[];
+};
 
 function Play() {
   const { room } = Route.useSearch();
@@ -64,7 +74,7 @@ function PlayRoom({ room }: { room: string }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [offline, setOffline] = useState(false);
   const [lost, setLost] = useState(false);
-  const [mine, setMine] = useState<{ score: number; cycle: number; done: boolean } | null>(null);
+  const [mine, setMine] = useState<{ score: number; cycle: number; done: boolean; metric: CycleMetric } | null>(null);
   const [metricsOpen, setMetricsOpen] = useState(true);
   const [pollNonce, setPollNonce] = useState(0);
   const lastReport = useRef("");
@@ -123,12 +133,13 @@ function PlayRoom({ room }: { room: string }) {
     (s: Session) => {
       const scores = cycleScores(s);
       const done = isFinished(s);
-      setMine({ score: s.score, cycle: Math.min(s.cycle, s.config.gameLength), done });
+      const metric = sessionMetric(s);
+      setMine({ score: s.score, cycle: Math.min(s.cycle, s.config.gameLength), done, metric });
       if (!ident) return;
-      const key = `${scores.join(",")}|${done}`;
+      const key = `${scores.join(",")}|${done}|${JSON.stringify(metric)}`;
       if (key === lastReport.current) return;
       lastReport.current = key;
-      void reportProgress(room, ident.token, { cycleScores: scores, finished: done }, { onOffline: setOffline }).then(
+      void reportProgress(room, ident.token, { cycleScores: scores, finished: done, metric }, { onOffline: setOffline }).then(
         (res) => {
           if (res.ok) {
             setStatus((prev) => (prev ? { ...prev, ...res.data } : prev));
@@ -206,7 +217,13 @@ function PlayRoom({ room }: { room: string }) {
     );
   }
 
-  const gameOver = status.phase === "finished" || Boolean(mine?.done);
+  const roomFinished = status.phase === "finished";
+  const gameOver = roomFinished || Boolean(mine?.done);
+  const finalMetric = status.metrics.length
+    ? status.metrics.reduce((latest, metric) => (metric.cycle > latest.cycle ? metric : latest))
+    : mine?.metric ?? null;
+  const finalScore = status.total ?? mine?.score ?? 0;
+  const completedCycles = status.cycles ?? 0;
 
   return (
     <main className="min-h-screen bg-background px-1 py-3 sm:px-6 sm:py-8">
@@ -220,7 +237,7 @@ function PlayRoom({ room }: { room: string }) {
             >
               <span className="truncate text-base font-bold text-foreground">{ident.name}</span>
               <span className="flex items-center gap-3 text-sm tabular-nums">
-                <span className="font-bold text-foreground">{mine?.score ?? 0}</span>
+                <span className="font-bold text-foreground">{finalScore}</span>
                 {status.rank ? <span className="text-muted-foreground">#{status.rank}</span> : null}
                 <span className="text-muted-foreground">{metricsOpen ? "▴" : "▾"}</span>
               </span>
@@ -230,7 +247,7 @@ function PlayRoom({ room }: { room: string }) {
           {metricsOpen ? (
             <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
               <span className="tabular-nums">
-                Комната {room} · цикл {mine?.cycle ?? 1}/{status.config.gameLength} · место{" "}
+                Комната {room} · цикл {roomFinished ? (status.cycles ?? status.config.gameLength) : (mine?.cycle ?? status.cycles ?? 1)}/{status.config.gameLength} · место{" "}
                 {status.rank ?? "—"} из {status.known}
               </span>
               <HowToPlay />
@@ -243,7 +260,7 @@ function PlayRoom({ room }: { room: string }) {
           <section className="rounded-xl border border-input bg-card p-4">
             <p className="text-lg font-bold text-foreground">Ваши итоги</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Очки: <span className="font-bold text-success tabular-nums">{mine?.score ?? 0}</span>
+              Прибыль: <span className="font-bold text-success tabular-nums">{finalScore}</span>
               {status.rank ? (
                 <>
                   {" "}
@@ -252,6 +269,12 @@ function PlayRoom({ room }: { room: string }) {
                 </>
               ) : null}
             </p>
+            <dl className="mt-4 grid grid-cols-2 gap-2">
+              <FinalMetric label="Очки за цикл" value={completedCycles ? finalScore / completedCycles : 0} />
+              <FinalMetric label="Исследовано сегментов" value={finalMetric?.researched ?? 1} />
+              <FinalMetric label="Средний спрос на фичу" value={finalMetric?.demand ?? 0} />
+              <FinalMetric label="Исследовательских ходов" value={finalMetric?.researchCost ?? 0} />
+            </dl>
             <Link
               to="/"
               className="mt-3 inline-flex h-11 items-center rounded-lg border border-input bg-background px-4 text-sm font-semibold text-foreground"
@@ -261,15 +284,26 @@ function PlayRoom({ room }: { room: string }) {
           </section>
         ) : null}
 
-        <GameBoard
-          persistKey={stateKey}
-          config={status.config}
-          locked={status.phase === "finished"}
-          onChange={onChange}
-        />
-        <footer className="px-2 text-xs text-muted-foreground">Research 1.7</footer>
+        {!roomFinished ? (
+          <GameBoard
+            persistKey={stateKey}
+            config={status.config}
+            locked={Boolean(mine?.done)}
+            onChange={onChange}
+          />
+        ) : null}
+        <footer className="px-2 text-xs text-muted-foreground">Research 2.0</footer>
       </div>
     </main>
+  );
+}
+
+function FinalMetric({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-lg bg-muted/60 p-3">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-lg font-bold tabular-nums text-foreground">{formatMetric(value)}</dd>
+    </div>
   );
 }
 
@@ -290,7 +324,7 @@ function Shell({ title, children }: { title: string; children?: React.ReactNode 
       <div className="mx-auto flex w-full max-w-sm flex-col gap-4">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
         {children}
-        <footer className="mt-6 text-xs text-muted-foreground">Research 1.7</footer>
+        <footer className="mt-6 text-xs text-muted-foreground">Research 2.0</footer>
       </div>
     </main>
   );

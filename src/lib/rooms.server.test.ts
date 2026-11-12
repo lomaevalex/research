@@ -68,6 +68,26 @@ describe("TTL cleanup", () => {
   });
 });
 
+describe("cycle metrics", () => {
+  it("stores only an aggregate snapshot and replaces it within the same cycle", () => {
+    const room = createRoom({ gameLength: 15 });
+    const { player } = joinRoom(room, "Аня");
+    startRoom(room, { gameLength: 15 });
+    reportProgress(room, player, {
+      cycleScores: [],
+      metric: { cycle: 1, profit: 0, researched: 4, demand: 0, researchCost: 2 },
+    });
+    reportProgress(room, player, {
+      cycleScores: [7],
+      metric: { cycle: 1, profit: 7, researched: 4, demand: 7, researchCost: 3 },
+    });
+    expect(player.metrics).toEqual([
+      { cycle: 1, profit: 7, researched: 4, demand: 7, researchCost: 3 },
+    ]);
+    expect(player.metrics[0]).not.toHaveProperty("board");
+  });
+});
+
 describe("awardTopColor", () => {
   it("assigns a color on entering top-3 and keeps it after dropping out", () => {
     const r = createRoom();

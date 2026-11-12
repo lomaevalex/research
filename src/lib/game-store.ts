@@ -33,6 +33,8 @@ export type Session = {
   developmentUsed: number;
   score: number;
   moveSeq: number;
+  /** Цикл последнего действия нужен для снимка метрик до перехода дальше. */
+  lastActionCycle: number;
   researched: Map<number, Researched>;
   developed: Map<number, Developed>;
   history: HistoryEntry[];
@@ -61,6 +63,7 @@ export function createSession(id: string, config?: GameConfig): Session {
     developmentUsed: 0,
     score: 0,
     moveSeq: 0,
+    lastActionCycle: 0,
     researched: new Map(),
     // Стартовая клетка E5 сразу считается исследованной и разработанной:
     // от неё всегда можно начать исследования и релизы.
@@ -123,6 +126,7 @@ export function research(session: Session, index: number): void {
 
   session.researchUsed += 1;
   session.moveSeq += 1;
+  session.lastActionCycle = session.cycle;
   advance(session);
 }
 
@@ -181,6 +185,7 @@ export function release(session: Session, index: number, expectedMoveSeq: number
 
   session.developmentUsed += 1;
   session.moveSeq += 1;
+  session.lastActionCycle = session.cycle;
   advance(session);
 }
 

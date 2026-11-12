@@ -1,3 +1,5 @@
+import type { CycleMetric } from "./analytics";
+
 export type Phase = "lobby" | "playing" | "finished";
 
 export interface RoomConfig {
@@ -11,6 +13,7 @@ export interface RoomPlayer {
   token: string;
   name: string;
   cycleScores: number[];
+  metrics: CycleMetric[];
   total: number;
   finished: boolean;
   colorIndex: number | null;
@@ -161,6 +164,7 @@ export function joinRoom(
     token: randomToken(),
     name: uniqueName(room, normalized),
     cycleScores: [],
+    metrics: [],
     total: 0,
     finished: false,
     colorIndex: null,
@@ -207,6 +211,26 @@ export function awardTopColor(room: Room, player: RoomPlayer): number | null {
 export interface ReportInput {
   cycleScores?: unknown;
   finished?: unknown;
+  metric?: unknown;
+}
+
+function normalizeMetric(input: unknown, gameLength: number): CycleMetric | null {
+  if (!input || typeof input !== "object") return null;
+  const value = input as Record<string, unknown>;
+  const cycle = Number(value["cycle"]);
+  const profit = Number(value["profit"]);
+  const researched = Number(value["researched"]);
+  const demand = Number(value["demand"]);
+  const researchCost = Number(value["researchCost"]);
+  if (!Number.isInteger(cycle) || cycle < 1 || cycle > gameLength) return null;
+  if (![profit, researched, demand, researchCost].every(Number.isFinite)) return null;
+  return {
+    cycle,
+    profit: Math.round(profit),
+    researched: Math.max(0, Math.min(81, Math.round(researched))),
+    demand: Math.round(demand * 100) / 100,
+    researchCost: Math.max(0, Math.round(researchCost)),
+  };
 }
 
 export function reportProgress(room: Room, player: RoomPlayer, input: ReportInput) {
@@ -217,6 +241,13 @@ export function reportProgress(room: Room, player: RoomPlayer, input: ReportInpu
       .map((v) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : 0));
     player.cycleScores = scores;
     player.total = scores.reduce((a, b) => a + b, 0);
+  }
+  const metric = normalizeMetric(input.metric, room.config.gameLength);
+  if (metric) {
+    player.metrics ??= [];
+    const index = player.metrics.findIndex((item) => item.cycle === metric.cycle);
+    if (index >= 0) player.metrics[index] = metric;
+    else player.metrics.push(metric);
   }
   if (input.finished === true || player.cycleScores.length >= room.config.gameLength) {
     player.finished = true;
@@ -234,6 +265,7 @@ export function playerStatus(room: Room, player?: RoomPlayer) {
     total: player?.total ?? null,
     rank: player ? rankOf(room, player) : null,
     cycles: player?.cycleScores.length ?? null,
+    metrics: player?.metrics ?? [],
   };
 }
 
@@ -247,6 +279,7 @@ export function fullView(room: Room) {
       id: p.id,
       name: p.name,
       cycleScores: p.cycleScores,
+      metrics: p.metrics ?? [],
       total: p.total,
       finished: p.finished,
       colorIndex: p.colorIndex,

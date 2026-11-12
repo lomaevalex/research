@@ -44,9 +44,14 @@ function Solo() {
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Одиночная тренировка
-            </h1>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
+                Hypothesis Research v2.0
+              </p>
+              <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                Одиночная тренировка
+              </h1>
+            </div>
             <button
               type="button"
               onClick={() => setResetNonce((value) => value + 1)}
@@ -58,7 +63,7 @@ function Solo() {
         </header>
 
         <GameBoard key={resetNonce} debug />
-        <footer className="px-2 text-xs text-muted-foreground">Research 1.7</footer>
+        <footer className="px-2 text-xs text-muted-foreground">Research 2.0</footer>
       </div>
     </main>
   );

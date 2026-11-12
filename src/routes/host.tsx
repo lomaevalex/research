@@ -1,8 +1,8 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { QRCodeSVG } from "qrcode.react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { HostAnalytics } from "@/components/HostAnalytics";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import {
   AlertDialog,
@@ -24,12 +24,14 @@ import {
   startRoom,
   type RoomConfigInput,
 } from "@/lib/api";
+import { median, worstQuartileMean, type CycleMetric } from "@/lib/analytics";
 
 type Phase = "lobby" | "playing" | "finished";
 type Player = {
   id: string;
   name: string;
   cycleScores: number[];
+  metrics: CycleMetric[];
   total: number;
   finished: boolean;
   colorIndex: number | null;
@@ -44,10 +46,6 @@ type Full = {
 };
 
 const SESSION_KEY = "research-active-host";
-const PALETTE = [
-  "#16a34a", "#2563eb", "#dc2626", "#ea580c", "#9333ea",
-  "#0891b2", "#db2777", "#65a30d", "#0f766e", "#b45309",
-];
 
 export const Route = createFileRoute("/host")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -106,18 +104,6 @@ function publicOrigin() {
   return env || window.location.origin;
 }
 
-const median = (v: number[]) => {
-  if (!v.length) return null;
-  const s = [...v].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
-};
-const worstQuartileMean = (v: number[]) => {
-  if (!v.length) return null;
-  const s = [...v].sort((a, b) => a - b);
-  const part = s.slice(0, Math.max(1, Math.ceil(s.length / 4)));
-  return part.reduce((a, b) => a + b, 0) / part.length;
-};
 const fmt = (v: number | null) => (v === null ? "—" : Number.isInteger(v) ? String(v) : v.toFixed(1));
 
 function Host() {
@@ -330,7 +316,7 @@ function Host() {
                 ← На главную
               </Link>
               <p className="mt-1 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-                Hypothesis Research · игра с ведущим
+                Hypothesis Research v2.0 · игра с ведущим
               </p>
               <h1 className="mt-1 text-3xl font-bold text-foreground">Сбор игроков</h1>
             </div>
@@ -396,7 +382,7 @@ function Host() {
             </ul>
           ) : null}
           {error ? <p className="mt-4 text-sm font-semibold text-destructive">{error}</p> : null}
-          <footer className="mt-10 text-xs text-muted-foreground">Research 1.7</footer>
+          <footer className="mt-10 text-xs text-muted-foreground">Research 2.0</footer>
         </div>
       </main>
     );
@@ -404,11 +390,11 @@ function Host() {
 
   return (
     <main className="min-h-screen bg-background px-4 py-6">
-      <div className="mx-auto w-full max-w-7xl">
+      <div className="mx-auto w-full max-w-[1600px]">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-              Hypothesis Research · комната {full.room}
+              Hypothesis Research v2.0 · комната {full.room}
             </p>
             <h1 className="mt-1 text-3xl font-bold text-foreground">
               {full.phase === "finished" ? "Итоги игры" : "Игра идёт"}
@@ -418,14 +404,6 @@ function Host() {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            {full.phase === "playing" ? (
-              <div className="flex items-center gap-2 rounded-xl border border-input bg-card p-2">
-                <div className="rounded-lg bg-white p-1">
-                  <QRCodeSVG value={joinUrl} size={88} />
-                </div>
-                <span className="max-w-[7rem] text-xs text-muted-foreground">Вход для опоздавших</span>
-              </div>
-            ) : null}
             {full.phase === "playing" ? (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
@@ -476,87 +454,29 @@ function Host() {
         {offline ? <OfflineBadge /> : null}
         {error ? <p className="mt-2 text-sm font-semibold text-destructive">{error}</p> : null}
 
-        <ScoreChart players={full.players} gameLength={full.config.gameLength} />
-        <TopTable players={full.players} />
-        <footer className="mt-10 text-xs text-muted-foreground">Research 1.7</footer>
+        {full.phase === "playing" ? (
+          <>
+            <HostAnalytics players={full.players} gameLength={full.config.gameLength} />
+            <details className="mt-6 rounded-xl border border-input bg-card p-4">
+              <summary className="cursor-pointer text-sm font-semibold text-foreground">
+                QR-код для опоздавших
+              </summary>
+              <div className="mt-4 flex flex-col items-center gap-3 text-center">
+                <div className="rounded-xl bg-white p-3 shadow-sm">
+                  <QRCodeSVG value={joinUrl} size={260} />
+                </div>
+                <a href={joinUrl} target="_blank" rel="noreferrer" className="break-all text-sm text-muted-foreground underline">
+                  {joinUrl}
+                </a>
+              </div>
+            </details>
+          </>
+        ) : (
+          <TopTable players={full.players} />
+        )}
+        <footer className="mt-10 text-xs text-muted-foreground">Research 2.0</footer>
       </div>
     </main>
-  );
-}
-
-function ScoreChart({ players, gameLength }: { players: Player[]; gameLength: number }) {
-  const [focus, setFocus] = useState<string | null>(null);
-  const data = useMemo(() => {
-    const rows: Record<string, number>[] = [];
-    for (let c = 0; c <= gameLength; c++) {
-      const row: Record<string, number> = { cycle: c };
-      for (const p of players) {
-        if (c <= p.cycleScores.length) row[p.id] = p.cycleScores.slice(0, c).reduce((a, b) => a + b, 0);
-      }
-      rows.push(row);
-    }
-    return rows;
-  }, [players, gameLength]);
-  const colored = [...players].sort((a, b) => (a.colorIndex === null ? 0 : 1) - (b.colorIndex === null ? 0 : 1));
-
-  return (
-    <section className="mt-6 rounded-xl border border-input bg-card p-4">
-      <p className="text-sm font-semibold text-foreground">Динамика очков по циклам</p>
-      <div className="mt-3 h-[360px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis dataKey="cycle" tick={{ fontSize: 12 }} />
-            <YAxis tick={{ fontSize: 12 }} />
-            <Tooltip
-              content={({ active, label }) =>
-                active ? (
-                  <div className="rounded-md border border-input bg-card px-2 py-1 text-xs">Цикл {label}</div>
-                ) : null
-              }
-            />
-            {colored.map((p) => {
-              const color = p.colorIndex === null ? "var(--muted-foreground)" : PALETTE[p.colorIndex % PALETTE.length];
-              const dim = focus !== null && focus !== p.id;
-              return (
-                <Line
-                  key={p.id}
-                  dataKey={p.id}
-                  name={p.name}
-                  stroke={color}
-                  strokeOpacity={dim ? 0.15 : p.colorIndex === null ? 0.45 : 1}
-                  strokeWidth={focus === p.id ? 4 : p.colorIndex === null ? 1.5 : 2.5}
-                  dot={false}
-                  isAnimationActive={false}
-                  connectNulls
-                />
-              );
-            })}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {players.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => setFocus((f) => (f === p.id ? null : p.id))}
-            className={`flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs ${
-              focus === p.id ? "border-foreground text-foreground" : "border-input text-muted-foreground"
-            }`}
-          >
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{
-                backgroundColor:
-                  p.colorIndex === null ? "var(--muted-foreground)" : PALETTE[p.colorIndex % PALETTE.length],
-              }}
-            />
-            {p.name}
-          </button>
-        ))}
-      </div>
-    </section>
   );
 }
 

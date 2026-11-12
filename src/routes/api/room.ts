@@ -46,7 +46,7 @@ export const Route = createFileRoute("/api/room")({
         try {
           const body = (await request.json().catch(() => ({}))) as {
             action?: string; config?: Record<string, number>; room?: string; name?: string;
-            hostToken?: string; token?: string; cycleScores?: unknown; finished?: unknown;
+            hostToken?: string; token?: string; cycleScores?: unknown; finished?: unknown; metric?: unknown;
           };
           const action = String(body.action ?? "");
           if (action === "create") {
