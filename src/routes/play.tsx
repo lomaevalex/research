@@ -54,9 +54,6 @@ function Play() {
         <p className="text-sm text-muted-foreground">
           Чтобы войти в игру, откройте ссылку или QR-код с экрана ведущего.
         </p>
-        <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
-          ← На главную
-        </Link>
       </Shell>
     );
   }
@@ -292,7 +289,7 @@ function PlayRoom({ room }: { room: string }) {
             onChange={onChange}
           />
         ) : null}
-        <footer className="px-2 text-xs text-muted-foreground">Research 2.0</footer>
+        <footer className="px-2 text-xs text-muted-foreground">Research 2.1</footer>
       </div>
     </main>
   );
@@ -317,14 +314,17 @@ function OfflineBadge() {
 
 function Shell({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <main className="relative min-h-screen bg-background px-4 py-10">
-      <div className="absolute right-4 top-3">
-        <ThemeSwitcher />
-      </div>
+    <main className="min-h-screen bg-background px-4 py-10">
       <div className="mx-auto flex w-full max-w-sm flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <Link to="/" className="text-xs text-muted-foreground hover:text-foreground">
+            ← На главную
+          </Link>
+          <ThemeSwitcher />
+        </div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
         {children}
-        <footer className="mt-6 text-xs text-muted-foreground">Research 2.0</footer>
+        <footer className="mt-6 text-xs text-muted-foreground">Research 2.1</footer>
       </div>
     </main>
   );

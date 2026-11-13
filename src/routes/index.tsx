@@ -18,13 +18,13 @@ const MODES = [
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Hypothesis Research v2.0 — игра про продуктовые гипотезы" },
+      { title: "Hypothesis Research v2.1 — игра про продуктовые гипотезы" },
       {
         name: "description",
         content:
           "Одиночная тренировка или игра с ведущим: исследуйте пространство продуктовых гипотез, релизьте фичи и набирайте очки.",
       },
-      { property: "og:title", content: "Hypothesis Research v2.0 — игра про продуктовые гипотезы" },
+      { property: "og:title", content: "Hypothesis Research v2.1 — игра про продуктовые гипотезы" },
       {
         property: "og:description",
         content:
@@ -39,19 +39,19 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   return (
-    <main className="relative flex min-h-screen items-center justify-center bg-background px-4 py-12">
-      <div className="absolute right-4 top-3">
-        <ThemeSwitcher />
-      </div>
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
       <div className="w-full max-w-lg">
-        <a
-          href="https://productgamer.ru"
-          className="text-xs text-muted-foreground transition-colors hover:text-foreground"
-        >
-          ← Product Gamer
-        </a>
+        <div className="flex items-center justify-between">
+          <a
+            href="https://productgamer.ru"
+            className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+          >
+            ← Product Gamer
+          </a>
+          <ThemeSwitcher />
+        </div>
         <p className="mt-2 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-          Hypothesis Research v2.0
+          Hypothesis Research v2.1
         </p>
         <h1 className="mt-3 text-4xl font-bold tracking-tight text-foreground">Выберите режим</h1>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -76,7 +76,7 @@ function Index() {
           ))}
         </nav>
 
-        <footer className="mt-10 text-xs text-muted-foreground">Research 2.0</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Research 2.1</footer>
       </div>
     </main>
   );

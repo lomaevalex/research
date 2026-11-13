@@ -316,7 +316,7 @@ function Host() {
                 ← На главную
               </Link>
               <p className="mt-1 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-                Hypothesis Research v2.0 · игра с ведущим
+                Hypothesis Research v2.1 · игра с ведущим
               </p>
               <h1 className="mt-1 text-3xl font-bold text-foreground">Сбор игроков</h1>
             </div>
@@ -382,7 +382,7 @@ function Host() {
             </ul>
           ) : null}
           {error ? <p className="mt-4 text-sm font-semibold text-destructive">{error}</p> : null}
-          <footer className="mt-10 text-xs text-muted-foreground">Research 2.0</footer>
+          <footer className="mt-10 text-xs text-muted-foreground">Research 2.1</footer>
         </div>
       </main>
     );
@@ -394,7 +394,7 @@ function Host() {
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-              Hypothesis Research v2.0 · комната {full.room}
+              Hypothesis Research v2.1 · комната {full.room}
             </p>
             <h1 className="mt-1 text-3xl font-bold text-foreground">
               {full.phase === "finished" ? "Итоги игры" : "Игра идёт"}
@@ -474,7 +474,7 @@ function Host() {
         ) : (
           <TopTable players={full.players} />
         )}
-        <footer className="mt-10 text-xs text-muted-foreground">Research 2.0</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Research 2.1</footer>
       </div>
     </main>
   );
@@ -546,11 +546,16 @@ function OfflineBadge() {
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (
-    <main className="relative flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="absolute right-4 top-3">
-        <ThemeSwitcher />
+    <main className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="w-full max-w-md">
+        <div className="mb-4 flex items-center justify-between">
+          <Link to="/" onClick={clearSession} className="text-xs text-muted-foreground hover:text-foreground">
+            ← На главную
+          </Link>
+          <ThemeSwitcher />
+        </div>
+        {children}
       </div>
-      <div className="w-full max-w-md">{children}</div>
     </main>
   );
 }
