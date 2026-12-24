@@ -1,9 +1,10 @@
 /**
- * Общие типы и чистая логика одиночной игры Hypothesis Research.
- * Модуль не содержит DOM и может выполняться на сервере.
+ * Общие типы и чистая логика игры Hypothesis Research.
+ * Модуль не содержит DOM; случайность — только через генератор с зерном.
  */
 
-import { CENTER_INDEX, cellName, neighborsOf } from "./board";
+import { cellName, neighborsOf } from "./board";
+import { randomIndex, type Rng } from "./prng";
 
 export type GameConfig = {
   researchMoves: number;
@@ -17,7 +18,10 @@ export const DEFAULT_CONFIG: GameConfig = {
   gameLength: 20,
 };
 
-/** Проверка параметров игры (пригодится в будущей админке). */
+/** Текст отказа для партии без исследований и без разработок (RS-MOVE-014). */
+export const ZERO_MOVES_ERROR = "Исследований и разработок в цикле не может быть 0 одновременно";
+
+/** Проверка параметров игры: вызывается сервером при старте комнаты. */
 export function validateConfig(config: GameConfig): string | null {
   const { researchMoves, developmentMoves, gameLength } = config;
   if (!Number.isInteger(researchMoves) || researchMoves < 0 || researchMoves > 9) {
@@ -27,7 +31,7 @@ export function validateConfig(config: GameConfig): string | null {
     return "development_moves должен быть целым от 0 до 9";
   }
   if (researchMoves === 0 && developmentMoves === 0) {
-    return "research_moves и development_moves не могут быть нулевыми одновременно";
+    return ZERO_MOVES_ERROR;
   }
   if (!Number.isInteger(gameLength) || gameLength < 15 || gameLength > 40) {
     return "game_length должен быть целым от 15 до 40";
@@ -81,8 +85,6 @@ export type PublicState = {
   playerCount?: number;
 };
 
-export const CENTER = CENTER_INDEX;
-
 export function isAdjacentToAny(index: number, set: Iterable<number>): boolean {
   const neighbors = new Set(neighborsOf(index));
   for (const i of set) if (neighbors.has(i)) return true;
@@ -116,7 +118,7 @@ function key(interval: Interval) {
  * Случайный интервал ширины `width`, содержащий `value` и лежащий в −10…10.
  * Оставлен для точечных случаев; основная раздача идёт через `planIntervals`.
  */
-export function randomInterval(value: number, width: number, within?: Interval): Interval {
+export function randomInterval(rng: Rng, value: number, width: number, within?: Interval): Interval {
   const loBound = Math.max(-10, within?.lo ?? -10);
   const hiBound = Math.min(10, within?.hi ?? 10);
   const loMin = Math.max(loBound, value - width + 1);
@@ -125,7 +127,7 @@ export function randomInterval(value: number, width: number, within?: Interval):
     const lo = Math.max(-10, Math.min(value, 10 - width + 1));
     return { lo, hi: lo + width - 1 };
   }
-  const lo = loMin + Math.floor(Math.random() * (loMax - loMin + 1));
+  const lo = loMin + randomIndex(rng, loMax - loMin + 1);
   return { lo, hi: lo + width - 1 };
 }
 
@@ -139,8 +141,14 @@ export type CellIntervals = { wide: Interval; narrow: Interval };
  * других. Это выравнивает распределение — иначе крайние интервалы (−10:−1)
  * и (1:10) выпадали бы в несколько раз чаще средних, потому что у крайних
  * значений почти нет альтернатив.
+ *
+ * Раскладка полностью определяется состоянием генератора `rng`.
  */
-export function planIntervals(board: number[], centerIndex: number): Map<number, CellIntervals> {
+export function planIntervals(
+  board: number[],
+  centerIndex: number,
+  rng: Rng,
+): Map<number, CellIntervals> {
   const wideOptions = allIntervals(10);
   const narrowOptions = allIntervals(5);
   const wideUsed = new Map<string, number>(wideOptions.map((i) => [key(i), 0]));
@@ -149,7 +157,7 @@ export function planIntervals(board: number[], centerIndex: number): Map<number,
   const order: number[] = [];
   for (let i = 0; i < board.length; i += 1) if (i !== centerIndex) order.push(i);
   for (let i = order.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = randomIndex(rng, i + 1);
     const tmp = order[i]!;
     order[i] = order[j]!;
     order[j] = tmp;
@@ -168,7 +176,7 @@ export function planIntervals(board: number[], centerIndex: number): Map<number,
         pool.push(option);
       }
     }
-    const chosen = pool[Math.floor(Math.random() * pool.length)]!;
+    const chosen = pool[randomIndex(rng, pool.length)]!;
     used.set(key(chosen), (used.get(key(chosen)) ?? 0) + 1);
     return chosen;
   };
@@ -182,7 +190,7 @@ export function planIntervals(board: number[], centerIndex: number): Map<number,
     );
     const narrowCandidates = narrowOptions.filter((i) => contains(i, value) && inside(i, wide));
     const narrow =
-      narrowCandidates.length > 0 ? leastUsed(narrowCandidates, narrowUsed) : randomInterval(value, 5, wide);
+      narrowCandidates.length > 0 ? leastUsed(narrowCandidates, narrowUsed) : randomInterval(rng, value, 5, wide);
     result.set(index, { wide, narrow });
   }
   return result;

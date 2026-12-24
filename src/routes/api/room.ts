@@ -61,7 +61,7 @@ export const Route = createFileRoute("/api/room")({
           const room = getRoom(String(body.room ?? ""));
           switch (action) {
             case "join": {
-              const { player, reconnected } = joinRoom(room, String(body.name ?? ""));
+              const { player, reconnected } = joinRoom(room, String(body.name ?? ""), body.token);
               return json({
                 token: player.token,
                 name: player.name,

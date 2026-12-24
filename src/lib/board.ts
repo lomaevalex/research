@@ -1,9 +1,11 @@
 /**
  * Генератор и валидатор поля игры Hypothesis Research.
  *
- * Модуль полностью чистый (без DOM и браузерных API), поэтому ту же логику
- * можно будет вызывать на сервере на следующих этапах.
+ * Модуль полностью чистый (без DOM и браузерных API). Вся случайность идёт
+ * через переданный генератор с зерном (ADR-0015): одно зерно — одно поле.
  */
+
+import { randomIndex, type Rng } from "./prng";
 
 export const GRID_SIZE = 9;
 export const CELL_COUNT = GRID_SIZE * GRID_SIZE;
@@ -82,10 +84,10 @@ export function neighborsOf(index: number): number[] {
   return out;
 }
 
-function shuffle<T>(items: T[]): T[] {
+function shuffle<T>(items: T[], rng: Rng): T[] {
   const arr = items.slice();
   for (let i = arr.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = randomIndex(rng, i + 1);
     const a = arr[i]!;
     arr[i] = arr[j]!;
     arr[j] = a;
@@ -93,8 +95,8 @@ function shuffle<T>(items: T[]): T[] {
   return arr;
 }
 
-function pick<T>(items: T[]): T {
-  return items[Math.floor(Math.random() * items.length)]!;
+function pick<T>(items: T[], rng: Rng): T {
+  return items[randomIndex(rng, items.length)]!;
 }
 
 /** Восемь клеток центрального квадрата 3 × 3 вокруг E5. */
@@ -113,7 +115,7 @@ function centerRing(): number[] {
  * Выращивает связную фигуру из 30 положительных клеток.
  * Возвращает null, если попытка зашла в тупик — вызывающий код повторит.
  */
-function growPositiveTree(): Set<number> | null {
+function growPositiveTree(rng: Rng): Set<number> | null {
   const positives = new Set<number>();
   const degree = new Map<number, number>();
 
@@ -129,7 +131,7 @@ function growPositiveTree(): Set<number> | null {
     degree.set(index, own);
   };
 
-  addCell(pick(centerRing()));
+  addCell(pick(centerRing(), rng));
 
   let guard = 0;
   let forkCount = 0; // сколько клеток уже имеют 3 положительных соседа
@@ -168,9 +170,9 @@ function growPositiveTree(): Set<number> | null {
 
     const canFork = forkCount < MAX_FORKS && forks.length > 0;
     let pool: number[] = [];
-    if (loops.length > 0 && Math.random() < LOOP_CHANCE) {
+    if (loops.length > 0 && rng() < LOOP_CHANCE) {
       pool = loops;
-    } else if (canFork && (extend.length === 0 || Math.random() < FORK_CHANCE)) {
+    } else if (canFork && (extend.length === 0 || rng() < FORK_CHANCE)) {
       pool = forks;
       forkCount += 1;
     } else if (extend.length > 0) {
@@ -181,14 +183,14 @@ function growPositiveTree(): Set<number> | null {
     }
 
     if (pool.length === 0) return null;
-    addCell(pick(pool));
+    addCell(pick(pool, rng));
   }
 
 
   return positives;
 }
 
-function fillValues(positives: Set<number>): Board {
+function fillValues(positives: Set<number>, rng: Rng): Board {
   const board: Board = new Array(CELL_COUNT).fill(0);
 
   const positiveValues: number[] = [];
@@ -198,8 +200,8 @@ function fillValues(positives: Set<number>): Board {
     for (let k = 0; k < NEGATIVE_PER_VALUE; k += 1) negativeValues.push(-v);
   }
 
-  const shuffledPositive = shuffle(positiveValues);
-  const shuffledNegative = shuffle(negativeValues);
+  const shuffledPositive = shuffle(positiveValues, rng);
+  const shuffledNegative = shuffle(negativeValues, rng);
 
   let pi = 0;
   let ni = 0;
@@ -279,12 +281,15 @@ export function validateBoard(board: Board): ValidationResult {
   return { valid: errors.length === 0, errors };
 }
 
-/** Генерирует поле и возвращает только прошедшее автоматическую валидацию. */
-export function generateBoard(maxAttempts = 200): Board {
+/**
+ * Генерирует поле и возвращает только прошедшее автоматическую валидацию.
+ * Результат полностью определяется состоянием генератора `rng`.
+ */
+export function generateBoard(rng: Rng, maxAttempts = 200): Board {
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const positives = growPositiveTree();
+    const positives = growPositiveTree(rng);
     if (!positives) continue;
-    const board = fillValues(positives);
+    const board = fillValues(positives, rng);
     if (validateBoard(board).valid) return board;
   }
   throw new Error("Не удалось сгенерировать валидное поле");

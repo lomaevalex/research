@@ -9,6 +9,7 @@ import {
   validateBoard,
   type Board,
 } from "@/lib/board";
+import { createRng, randomSeed } from "@/lib/prng";
 
 function valueLabel(v: number) {
   if (v === 0) return "0";
@@ -31,7 +32,7 @@ export function ResearchBoard() {
 
   const restart = useCallback(() => {
     try {
-      setBoard(generateBoard());
+      setBoard(generateBoard(createRng(randomSeed())));
       setError(null);
     } catch (e) {
       setBoard(null);

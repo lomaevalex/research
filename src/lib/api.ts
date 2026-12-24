@@ -7,15 +7,22 @@ export type ApiResult<T> =
   | { ok: true; data: T; offline: false }
   | { ok: false; status: number; error: string; offline: boolean; lost: boolean };
 
+export type ApiOptions = {
+  onOffline?: (offline: boolean) => void;
+  reconnectMs?: number;
+  retry404?: boolean;
+};
+
 /**
  * fetch wrapper: retries 429 after 1.5–2.5s; on network errors/404 keeps retrying
  * for RECONNECT_WINDOW_MS (anti-panic) before reporting the session as lost.
+ * With `retry404: false` a 404 is returned at once (join into a missing room).
  * Never clears local session itself.
  */
 export async function apiFetch<T>(
   input: string,
   init?: RequestInit,
-  opts: { onOffline?: (offline: boolean) => void; reconnectMs?: number } = {},
+  opts: ApiOptions = {},
 ): Promise<ApiResult<T>> {
   const deadline = Date.now() + (opts.reconnectMs ?? RECONNECT_WINDOW_MS);
   let offline = false;
@@ -38,7 +45,7 @@ export async function apiFetch<T>(
       }
       lastStatus = res.status;
       lastError = (body as { error?: string }).error ?? `Ошибка ${res.status}`;
-      if (res.status !== 404) {
+      if (res.status !== 404 || opts.retry404 === false) {
         return { ok: false, status: res.status, error: lastError, offline: false, lost: false };
       }
     } catch {
@@ -69,17 +76,18 @@ type PhaseVersion = { phase: "lobby" | "playing" | "finished"; version: number }
 export const createRoom = (config?: RoomConfigInput) =>
   post<PhaseVersion & { room: string; hostToken: string }>({ action: "create", config });
 
-export const joinRoom = (room: string, name: string) =>
-  post<PhaseVersion & { token: string; name: string; reconnected: boolean }>({ action: "join", room, name });
+/** Сохранённый token отправляется в каждом join; 404 «Комната не найдена» не повторяется. */
+export const joinRoom = (room: string, name: string, token?: string | null) =>
+  post<PhaseVersion & { token: string; name: string; reconnected: boolean }>(
+    { action: "join", room, name, ...(token ? { token } : {}) },
+    { retry404: false },
+  );
 
 export const startRoom = (room: string, hostToken: string, config?: RoomConfigInput) =>
   post<PhaseVersion>({ action: "start", room, hostToken, config });
 
 export const finishRoom = (room: string, hostToken: string) =>
   post<PhaseVersion>({ action: "finish", room, hostToken });
-
-export const deleteRoom = (room: string, hostToken: string) =>
-  post<{ deleted: true }>({ action: "delete", room, hostToken });
 
 export const reportProgress = (
   room: string,

@@ -11,20 +11,20 @@ const MODES = [
   {
     to: "/host" as const,
     title: "Игра с ведущим",
-    text: "Панель ведущего: QR для входа, общая таблица и график очков.",
+    text: "Панель ведущего: QR для входа, четыре графика во время игры и итоги партии.",
   },
 ];
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Hypothesis Research v2.3 — игра про продуктовые гипотезы" },
+      { title: "Hypothesis Research v2.4 — игра про продуктовые гипотезы" },
       {
         name: "description",
         content:
           "Одиночная тренировка или игра с ведущим: исследуйте пространство продуктовых гипотез, релизьте фичи и набирайте очки.",
       },
-      { property: "og:title", content: "Hypothesis Research v2.3 — игра про продуктовые гипотезы" },
+      { property: "og:title", content: "Hypothesis Research v2.4 — игра про продуктовые гипотезы" },
       {
         property: "og:description",
         content:
@@ -51,7 +51,7 @@ function Index() {
           <ThemeSwitcher />
         </div>
         <p className="mt-2 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-          Hypothesis Research v2.3
+          Hypothesis Research v2.4
         </p>
         <h1 className="mt-3 text-4xl font-bold tracking-tight text-foreground">Выберите режим</h1>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -76,7 +76,7 @@ function Index() {
           ))}
         </nav>
 
-        <footer className="mt-10 text-xs text-muted-foreground">Research 2.3</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Research 2.4</footer>
       </div>
     </main>
   );

@@ -27,6 +27,9 @@ export const Route = createFileRoute("/solo")({
   component: Solo,
 });
 
+/** Ключ localStorage с партией тренировки: переживает перезагрузку (RS-SOLO-005). */
+const SOLO_STATE_KEY = "research-solo-state";
+
 function Solo() {
   const [resetNonce, setResetNonce] = useState(0);
 
@@ -46,7 +49,7 @@ function Solo() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-                Hypothesis Research v2.3
+                Hypothesis Research v2.4
               </p>
               <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 Одиночная тренировка
@@ -54,7 +57,10 @@ function Solo() {
             </div>
             <button
               type="button"
-              onClick={() => setResetNonce((value) => value + 1)}
+              onClick={() => {
+                localStorage.removeItem(SOLO_STATE_KEY);
+                setResetNonce((value) => value + 1);
+              }}
               className="inline-flex h-9 items-center rounded-lg border border-input bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
             >
               Начать заново
@@ -62,8 +68,8 @@ function Solo() {
           </div>
         </header>
 
-        <GameBoard key={resetNonce} debug />
-        <footer className="px-2 text-xs text-muted-foreground">Research 2.3</footer>
+        <GameBoard key={resetNonce} persistKey={SOLO_STATE_KEY} debug />
+        <footer className="px-2 text-xs text-muted-foreground">Research 2.4</footer>
       </div>
     </main>
   );

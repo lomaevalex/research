@@ -2,15 +2,17 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   FINISHED_TTL_MS,
   IDLE_TTL_MS,
-  awardTopColor,
   cleanupRooms,
   createRoom,
   finishRoom,
+  fullView,
   joinRoom,
+  playerStatus,
+  rankOf,
   reportProgress,
+  RoomError,
   rooms,
   startRoom,
-  type RoomPlayer,
 } from "./rooms.server";
 
 beforeEach(() => {
@@ -30,24 +32,156 @@ describe("rooms isolation", () => {
   });
 });
 
-describe("join reconnect", () => {
-  it("restores the same name without a duplicate or version bump", () => {
+const errorOf = (fn: () => unknown): RoomError => {
+  try {
+    fn();
+  } catch (e) {
+    if (e instanceof RoomError) return e;
+    throw e;
+  }
+  throw new Error("ожидалась ошибка RoomError");
+};
+
+describe("вход и идентификация игрока", () => {
+  it("RS-JOIN-004: новый игрок получает свой id и token, версия комнаты растёт", () => {
+    const room = createRoom();
+    const version = room.version;
+    const a = joinRoom(room, "Аня");
+    const b = joinRoom(room, "Вася");
+    expect(a.reconnected).toBe(false);
+    expect(a.player.token).not.toBe(b.player.token);
+    expect(a.player.id).not.toBe(b.player.id);
+    expect(room.players.map((p) => p.name)).toEqual(["Аня", "Вася"]);
+    expect(room.version).toBe(version + 2);
+  });
+
+  it("RS-JOIN-006: занятое имя в лобби без своего token — 409 name_taken, чужой token не выдаётся", () => {
     const room = createRoom();
     const first = joinRoom(room, "Аня");
     const version = room.version;
-    const second = joinRoom(room, "  Аня  ");
-
-    expect(second.reconnected).toBe(true);
-    expect(second.player.token).toBe(first.player.token);
-    expect(second.player.id).toBe(first.player.id);
+    const error = errorOf(() => joinRoom(room, "  аня  "));
+    expect(error.status).toBe(409);
+    expect(error.message).toBe("name_taken");
     expect(room.players).toHaveLength(1);
+    expect(room.players[0]?.token).toBe(first.player.token);
     expect(room.version).toBe(version);
+  });
 
+  it("RS-JOIN-007: имена сравниваются без учёта регистра и пробелов по краям, показываются как введены", () => {
+    const room = createRoom();
+    joinRoom(room, "Аня");
+    for (const name of ["аня", "АНЯ", " Аня ", "аНЯ  "]) {
+      expect(errorOf(() => joinRoom(room, name)).message).toBe("name_taken");
+    }
+    expect(joinRoom(room, "Анна").player.name).toBe("Анна");
+    expect(room.players.map((p) => p.name)).toEqual(["Аня", "Анна"]);
+  });
+
+  it("RS-JOIN-008: после старта имя зарегистрированного игрока без token — 409 started, его партия не меняется", () => {
+    const room = createRoom({ gameLength: 15 });
+    const { player } = joinRoom(room, "Аня");
+    startRoom(room);
+    reportProgress(room, player, { cycleScores: [7] });
+    const playing = errorOf(() => joinRoom(room, "аня"));
+    expect(playing.status).toBe(409);
+    expect(playing.message).toBe("started");
     finishRoom(room);
-    const afterFinish = joinRoom(room, "Аня");
-    expect(afterFinish.reconnected).toBe(true);
-    expect(afterFinish.player.token).toBe(first.player.token);
+    expect(errorOf(() => joinRoom(room, "Аня")).message).toBe("started");
     expect(room.players).toHaveLength(1);
+    expect(player.total).toBe(7);
+    expect(player.cycleScores).toEqual([7]);
+  });
+
+  it("RS-JOIN-009: опоздавший с новым уникальным именем принимается во время игры", () => {
+    const room = createRoom();
+    joinRoom(room, "Аня");
+    startRoom(room);
+    const late = joinRoom(room, "Вася");
+    expect(late.reconnected).toBe(false);
+    expect(room.players.map((p) => p.name)).toEqual(["Аня", "Вася"]);
+  });
+
+  it("RS-JOIN-010: после завершения новый игрок не принимается", () => {
+    const room = createRoom();
+    joinRoom(room, "Аня");
+    startRoom(room);
+    finishRoom(room);
+    const error = errorOf(() => joinRoom(room, "Вася"));
+    expect(error.status).toBe(409);
+    expect(error.message).toBe("Игра уже завершена");
+  });
+
+  it("RS-JOIN-011: join со своим token восстанавливает сессию в любой фазе, имя в запросе не важно", () => {
+    const room = createRoom();
+    const first = joinRoom(room, "Аня");
+    const version = room.version;
+    for (const phase of ["lobby", "playing", "finished"] as const) {
+      if (phase === "playing") startRoom(room);
+      if (phase === "finished") finishRoom(room);
+      const again = joinRoom(room, "Вася", first.player.token);
+      expect(again.reconnected).toBe(true);
+      expect(again.player.id).toBe(first.player.id);
+      expect(again.player.token).toBe(first.player.token);
+      expect(again.player.name).toBe("Аня");
+    }
+    expect(room.players).toHaveLength(1);
+    expect(room.version).toBe(version + 2); // только start и finish
+  });
+
+  it("RS-JOIN-011: чужой или неизвестный token не даёт доступа к игроку с тем же именем", () => {
+    const room = createRoom();
+    joinRoom(room, "Аня");
+    expect(errorOf(() => joinRoom(room, "Аня", "не-тот-token")).message).toBe("name_taken");
+    expect(errorOf(() => joinRoom(room, "Аня", 42)).message).toBe("name_taken");
+  });
+});
+
+describe("старт игры", () => {
+  it("RS-MOVE-014: сервер отклоняет старт с 0 исследований и 0 разработок, комната остаётся в лобби", () => {
+    const room = createRoom();
+    joinRoom(room, "Аня");
+    const version = room.version;
+    const error = errorOf(() => startRoom(room, { researchMoves: 0, developmentMoves: 0 }));
+    expect(error.status).toBe(400);
+    expect(error.message).toBe("Исследований и разработок в цикле не может быть 0 одновременно");
+    expect(room.phase).toBe("lobby");
+    expect(room.version).toBe(version);
+    expect(room.config).toEqual({ researchMoves: 3, developmentMoves: 1, gameLength: 20 });
+    startRoom(room, { researchMoves: 0, developmentMoves: 2, gameLength: 25 });
+    expect(room.phase).toBe("playing");
+    expect(room.config).toEqual({ researchMoves: 0, developmentMoves: 2, gameLength: 25 });
+  });
+});
+
+describe("место игрока", () => {
+  it("RS-SCORE-012: равные итоги делят место, следующее идёт без пропуска (1, 2, 2, 2, 3, 4)", () => {
+    const room = createRoom({ gameLength: 15 });
+    const totals = [12, 9, 9, 9, 7, 3];
+    const players = totals.map((_, i) => joinRoom(room, `Игрок ${i + 1}`).player);
+    startRoom(room);
+    players.forEach((player, i) => reportProgress(room, player, { cycleScores: [totals[i]!] }));
+    expect(players.map((player) => rankOf(room, player))).toEqual([1, 2, 2, 2, 3, 4]);
+    expect(fullView(room).players.map((p) => p.rank)).toEqual([1, 2, 2, 2, 3, 4]);
+    expect(playerStatus(room, players[4]).rank).toBe(3);
+  });
+
+  it("RS-SCORE-012: игроки без ходов учитываются с итогом 0", () => {
+    const room = createRoom();
+    const [a, b, c] = ["А", "Б", "В"].map((name) => joinRoom(room, name).player);
+    startRoom(room);
+    reportProgress(room, a!, { cycleScores: [5] });
+    expect([a!, b!, c!].map((player) => rankOf(room, player))).toEqual([1, 2, 2]);
+  });
+});
+
+describe("полное состояние комнаты", () => {
+  it("RS-STATS-021: поля colorIndex в ответе ведущему нет", () => {
+    const room = createRoom();
+    const { player } = joinRoom(room, "Аня");
+    startRoom(room);
+    reportProgress(room, player, { cycleScores: [5] });
+    expect(fullView(room).players[0]).not.toHaveProperty("colorIndex");
+    expect(fullView(room).players[0]).not.toHaveProperty("token");
   });
 });
 
@@ -85,25 +219,5 @@ describe("cycle metrics", () => {
       { cycle: 1, profit: 7, researched: 4, demand: 7, researchCost: 3 },
     ]);
     expect(player.metrics[0]).not.toHaveProperty("board");
-  });
-});
-
-describe("awardTopColor", () => {
-  it("assigns a color on entering top-3 and keeps it after dropping out", () => {
-    const r = createRoom();
-    const [a, b, c, d] = ["A", "B", "C", "D"].map((n) => joinRoom(r, n).player) as [
-      RoomPlayer, RoomPlayer, RoomPlayer, RoomPlayer];
-    const ps = [a, b, c, d] as const;
-    startRoom(r);
-    reportProgress(r, ps[0], { cycleScores: [5] });
-    reportProgress(r, ps[1], { cycleScores: [4] });
-    reportProgress(r, ps[2], { cycleScores: [3] });
-    expect(ps.slice(0, 3).map((p) => p.colorIndex)).toEqual([0, 1, 2]);
-    expect(ps[3].colorIndex).toBeNull();
-
-    reportProgress(r, ps[3], { cycleScores: [10] });
-    expect(ps[3].colorIndex).toBe(3);
-    expect(ps[2].colorIndex).toBe(2); // dropped out of top-3, keeps color
-    expect(awardTopColor(r, ps[2])).toBe(2);
   });
 });

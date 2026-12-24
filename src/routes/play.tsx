@@ -5,6 +5,7 @@ import { GameBoard } from "@/components/GameBoard";
 import { HowToPlay } from "@/components/HowToPlay";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { getRoomStatus, jitter, joinRoom, reportProgress } from "@/lib/api";
+import { joinErrorText } from "@/lib/join-errors";
 import { formatMetric, type CycleMetric } from "@/lib/analytics";
 import type { GameConfig } from "@/lib/game";
 import type { Session } from "@/lib/game-store";
@@ -115,13 +116,19 @@ function PlayRoom({ room }: { room: string }) {
     if (busy) return;
     setBusy(true);
     setError(null);
-    const res = await joinRoom(room, name);
+    let savedToken: string | null = null;
+    try {
+      savedToken = (JSON.parse(localStorage.getItem(playerKey) ?? "null") as Identity | null)?.token ?? null;
+    } catch {
+      /* ignore */
+    }
+    const res = await joinRoom(room, name, savedToken);
     if (res.ok) {
       const id = { token: res.data.token, name: res.data.name };
       localStorage.setItem(playerKey, JSON.stringify(id));
       setIdent(id);
     } else {
-      setError(res.status === 404 ? "Комната не найдена" : res.error);
+      setError(joinErrorText(res.status, res.error));
     }
     setBusy(false);
   };
@@ -166,9 +173,6 @@ function PlayRoom({ room }: { room: string }) {
         >
           Переподключиться
         </button>
-        <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
-          ← На главную
-        </Link>
       </Shell>
     );
   }
@@ -193,9 +197,6 @@ function PlayRoom({ room }: { room: string }) {
           Присоединиться
         </button>
         {error ? <p className="text-sm font-semibold text-destructive">{error}</p> : null}
-        <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
-          ← На главную
-        </Link>
       </Shell>
     );
   }
@@ -289,7 +290,7 @@ function PlayRoom({ room }: { room: string }) {
             onChange={onChange}
           />
         ) : null}
-        <footer className="px-2 text-xs text-muted-foreground">Research 2.3</footer>
+        <footer className="px-2 text-xs text-muted-foreground">Research 2.4</footer>
       </div>
     </main>
   );
@@ -324,7 +325,7 @@ function Shell({ title, children }: { title: string; children?: React.ReactNode 
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
         {children}
-        <footer className="mt-6 text-xs text-muted-foreground">Research 2.3</footer>
+        <footer className="mt-6 text-xs text-muted-foreground">Research 2.4</footer>
       </div>
     </main>
   );

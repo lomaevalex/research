@@ -1,4 +1,5 @@
 import type { CycleMetric } from "./analytics";
+import { validateConfig } from "./game";
 
 export type Phase = "lobby" | "playing" | "finished";
 
@@ -16,7 +17,6 @@ export interface RoomPlayer {
   metrics: CycleMetric[];
   total: number;
   finished: boolean;
-  colorIndex: number | null;
   joinedAt: number;
 }
 
@@ -27,7 +27,6 @@ export interface Room {
   phase: Phase;
   version: number;
   players: RoomPlayer[];
-  nextColor: number;
   createdAt: number;
   lastActiveAt: number;
   finishedAt: number | null;
@@ -35,7 +34,6 @@ export interface Room {
 
 export const IDLE_TTL_MS = 12 * 60 * 60 * 1000;
 export const FINISHED_TTL_MS = 2 * 60 * 60 * 1000;
-export const COLOR_COUNT = 10;
 
 declare global {
   // eslint-disable-next-line no-var
@@ -109,7 +107,6 @@ export function createRoom(config?: Partial<RoomConfig>, now = Date.now()): Room
     phase: "lobby",
     version: 1,
     players: [],
-    nextColor: 0,
     createdAt: now,
     lastActiveAt: now,
     finishedAt: null,
@@ -141,33 +138,41 @@ function normalizeName(raw: string): string {
   return raw.trim().slice(0, 40) || "Игрок";
 }
 
-function uniqueName(room: Room, raw: string): string {
-  const base = normalizeName(raw);
-  const names = new Set(room.players.map((p) => p.name));
-  if (!names.has(base)) return base;
-  let i = 2;
-  while (names.has(`${base} (${i})`)) i++;
-  return `${base} (${i})`;
+/** Ключ сравнения имён: без учёта регистра и пробелов по краям. */
+function nameKey(name: string): string {
+  return name.trim().toLowerCase();
 }
 
+/**
+ * Вход в комнату. Игрок определяется только по token (ADR-0008):
+ * - token из этой комнаты восстанавливает сессию, имя не важно;
+ * - занятое имя без своего token отклоняется: `name_taken` в лобби, `started` после старта;
+ * - новый участник с уникальным именем принимается в лобби и во время игры (ADR-0009).
+ */
 export function joinRoom(
   room: Room,
   name: string,
+  token?: unknown,
   now = Date.now(),
 ): { player: RoomPlayer; reconnected: boolean } {
+  if (typeof token === "string" && token) {
+    const own = room.players.find((player) => player.token === token);
+    if (own) return { player: own, reconnected: true };
+  }
   const normalized = normalizeName(String(name ?? ""));
-  const existing = room.players.find((player) => player.name === normalized);
-  if (existing) return { player: existing, reconnected: true };
+  const key = nameKey(normalized);
+  if (room.players.some((player) => nameKey(player.name) === key)) {
+    throw new RoomError(409, room.phase === "lobby" ? "name_taken" : "started");
+  }
   if (room.phase === "finished") throw new RoomError(409, "Игра уже завершена");
   const player: RoomPlayer = {
     id: randomToken(8),
     token: randomToken(),
-    name: uniqueName(room, normalized),
+    name: normalized,
     cycleScores: [],
     metrics: [],
     total: 0,
     finished: false,
-    colorIndex: null,
     joinedAt: now,
   };
   room.players.push(player);
@@ -177,7 +182,10 @@ export function joinRoom(
 
 export function startRoom(room: Room, config?: Partial<RoomConfig>) {
   if (room.phase !== "lobby") throw new RoomError(409, "Игра уже начата");
-  if (config) room.config = normalizeConfig({ ...room.config, ...config });
+  const next = config ? normalizeConfig({ ...room.config, ...config }) : room.config;
+  const invalid = validateConfig(next);
+  if (invalid) throw new RoomError(400, invalid);
+  room.config = next;
   room.phase = "playing";
   room.version++;
 }
@@ -190,22 +198,11 @@ export function finishRoom(room: Room, now = Date.now()) {
   }
 }
 
-/** Dense ranking: equal totals share a place (1, 1, 3). */
+/** Место: равные итоги делят место, следующее идёт без пропуска (1, 2, 2, 3). */
 export function rankOf(room: Room, player: RoomPlayer): number {
-  return room.players.filter((p) => p.total > player.total).length + 1;
-}
-
-export function topThree(room: Room): RoomPlayer[] {
-  return room.players.filter((p) => p.total > 0 && rankOf(room, p) <= 3);
-}
-
-/** Assigns a session-stable color the first time a player reaches top-3. */
-export function awardTopColor(room: Room, player: RoomPlayer): number | null {
-  if (player.colorIndex !== null) return player.colorIndex;
-  if (!topThree(room).includes(player)) return null;
-  player.colorIndex = room.nextColor % COLOR_COUNT;
-  room.nextColor++;
-  return player.colorIndex;
+  const higher = new Set<number>();
+  for (const p of room.players) if (p.total > player.total) higher.add(p.total);
+  return higher.size + 1;
 }
 
 export interface ReportInput {
@@ -252,7 +249,6 @@ export function reportProgress(room: Room, player: RoomPlayer, input: ReportInpu
   if (input.finished === true || player.cycleScores.length >= room.config.gameLength) {
     player.finished = true;
   }
-  for (const p of room.players) awardTopColor(room, p);
   room.version++;
 }
 
@@ -282,7 +278,6 @@ export function fullView(room: Room) {
       metrics: p.metrics ?? [],
       total: p.total,
       finished: p.finished,
-      colorIndex: p.colorIndex,
       rank: rankOf(room, p),
     })),
   };

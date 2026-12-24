@@ -25,6 +25,15 @@ import {
   type RoomConfigInput,
 } from "@/lib/api";
 import { median, worstQuartileMean, type CycleMetric } from "@/lib/analytics";
+import {
+  CONFIG_FIELDS,
+  DEFAULT_FORM,
+  clampField,
+  formToConfig,
+  hostBlocks,
+  participantsLabel,
+  startBlockReason,
+} from "@/lib/host-form";
 
 type Phase = "lobby" | "playing" | "finished";
 type Player = {
@@ -34,7 +43,6 @@ type Player = {
   metrics: CycleMetric[];
   total: number;
   finished: boolean;
-  colorIndex: number | null;
   rank: number;
 };
 type Full = {
@@ -57,13 +65,13 @@ export const Route = createFileRoute("/host")({
       {
         name: "description",
         content:
-          "Создайте комнату Hypothesis Research, покажите QR-код игрокам и следите за графиком и таблицей лидеров.",
+          "Создайте комнату Hypothesis Research, покажите QR-код игрокам и следите за графиками партии; после завершения — итоговая таблица.",
       },
       { property: "og:title", content: "Экран ведущего — Hypothesis Research" },
       {
         property: "og:description",
         content:
-          "Создайте комнату Hypothesis Research, покажите QR-код игрокам и следите за графиком и таблицей лидеров.",
+          "Создайте комнату Hypothesis Research, покажите QR-код игрокам и следите за графиками партии; после завершения — итоговая таблица.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -116,14 +124,14 @@ function Host() {
   const [lost, setLost] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState({ researchMoves: 3, developmentMoves: 1, gameLength: 20 });
+  const [form, setForm] = useState(DEFAULT_FORM);
   const [nonce, setNonce] = useState(0);
   const creating = useRef(false);
 
   const newGame = useCallback(async () => {
     if (creating.current) return;
     creating.current = true;
-    const res = await createRoom(form);
+    const res = await createRoom(formToConfig(form));
     creating.current = false;
     if (!res.ok) {
       setError(res.error);
@@ -197,8 +205,15 @@ function Host() {
 
   const onStart = async () => {
     if (!hostToken || busy) return;
+    const config = formToConfig(form);
+    const blocked = startBlockReason(config);
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
     setBusy(true);
-    const res = await startRoom(room, hostToken, form);
+    setError(null);
+    const res = await startRoom(room, hostToken, config);
     if (!res.ok) setError(res.error);
     setBusy(false);
     setNonce((n) => n + 1);
@@ -306,7 +321,10 @@ function Host() {
 
   const joinUrl = `${publicOrigin()}/play?room=${full.room}`;
 
+  const blocks = hostBlocks(full.phase);
+
   if (full.phase === "lobby") {
+    const startBlocked = startBlockReason(formToConfig(form));
     return (
       <main className="min-h-screen bg-background px-4 py-8">
         <div className="mx-auto w-full max-w-3xl">
@@ -316,7 +334,7 @@ function Host() {
                 ← На главную
               </Link>
               <p className="mt-1 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-                Hypothesis Research v2.3 · игра с ведущим
+                Hypothesis Research v2.4 · игра с ведущим
               </p>
               <h1 className="mt-1 text-3xl font-bold text-foreground">Сбор игроков</h1>
             </div>
@@ -324,7 +342,7 @@ function Host() {
               <button
                 type="button"
                 onClick={() => void onStart()}
-                disabled={busy || full.players.length === 0}
+                disabled={busy || full.players.length === 0 || startBlocked !== null}
                 className="h-12 rounded-xl bg-primary px-6 text-base font-bold text-primary-foreground disabled:opacity-40"
               >
                 Старт игры
@@ -345,17 +363,11 @@ function Host() {
               Код комнаты <span className="font-bold tabular-nums text-foreground">{full.room}</span>
             </p>
             <p className="text-6xl font-bold tabular-nums text-foreground">{full.players.length}</p>
-            <p className="-mt-3 text-sm text-muted-foreground">участников</p>
+            <p className="-mt-3 text-sm text-muted-foreground">{participantsLabel(full.players.length)}</p>
           </section>
 
           <section className="mt-6 grid grid-cols-3 gap-3 rounded-xl border border-input bg-card p-4">
-            {(
-              [
-                ["researchMoves", "Исследований в цикле", 0, 9],
-                ["developmentMoves", "Разработок в цикле", 0, 9],
-                ["gameLength", "Циклов", 15, 40],
-              ] as const
-            ).map(([key, label, min, max]) => (
+            {CONFIG_FIELDS.map(({ key, label, min, max }) => (
               <label key={key} className="flex flex-col gap-1 text-xs text-muted-foreground">
                 {label}
                 <input
@@ -363,14 +375,16 @@ function Host() {
                   min={min}
                   max={max}
                   value={form[key]}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, [key]: Math.max(min, Math.min(max, Number(e.target.value) || min)) }))
-                  }
+                  onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
+                  onBlur={() => setForm((f) => ({ ...f, [key]: String(clampField(f[key], min, max)) }))}
                   className="h-10 rounded-lg border border-input bg-background px-2 text-base tabular-nums text-foreground"
                 />
               </label>
             ))}
           </section>
+          {startBlocked ? (
+            <p className="mt-3 text-sm font-semibold text-destructive">{startBlocked}</p>
+          ) : null}
 
           {full.players.length > 0 ? (
             <ul className="mt-6 flex flex-wrap gap-2">
@@ -381,8 +395,10 @@ function Host() {
               ))}
             </ul>
           ) : null}
-          {error ? <p className="mt-4 text-sm font-semibold text-destructive">{error}</p> : null}
-          <footer className="mt-10 text-xs text-muted-foreground">Research 2.3</footer>
+          {error && error !== startBlocked ? (
+            <p className="mt-4 text-sm font-semibold text-destructive">{error}</p>
+          ) : null}
+          <footer className="mt-10 text-xs text-muted-foreground">Research 2.4</footer>
         </div>
       </main>
     );
@@ -394,7 +410,7 @@ function Host() {
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-              Hypothesis Research v2.3 · комната {full.room}
+              Hypothesis Research v2.4 · комната {full.room}
             </p>
             <h1 className="mt-1 text-3xl font-bold text-foreground">
               {full.phase === "finished" ? "Итоги игры" : "Игра идёт"}
@@ -454,10 +470,11 @@ function Host() {
         {offline ? <OfflineBadge /> : null}
         {error ? <p className="mt-2 text-sm font-semibold text-destructive">{error}</p> : null}
 
-        {full.phase === "playing" ? (
-          <>
-            <HostAnalytics players={full.players} gameLength={full.config.gameLength} />
-            <details className="mt-6 rounded-xl border border-input bg-card p-4">
+        {blocks.map((block) =>
+          block === "charts" ? (
+            <HostAnalytics key={block} players={full.players} gameLength={full.config.gameLength} />
+          ) : block === "lateQr" ? (
+            <details key={block} className="mt-6 rounded-xl border border-input bg-card p-4">
               <summary className="cursor-pointer text-sm font-semibold text-foreground">
                 QR-код для опоздавших
               </summary>
@@ -470,11 +487,11 @@ function Host() {
                 </a>
               </div>
             </details>
-          </>
-        ) : (
-          <TopTable players={full.players} />
+          ) : block === "results" ? (
+            <TopTable key={block} players={full.players} />
+          ) : null,
         )}
-        <footer className="mt-10 text-xs text-muted-foreground">Research 2.3</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Research 2.4</footer>
       </div>
     </main>
   );

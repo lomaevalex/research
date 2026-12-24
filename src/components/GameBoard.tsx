@@ -14,13 +14,17 @@ import { deserializeSession, newLocalSession, serializeSession } from "@/lib/loc
 
 type CellView = Map<number, PublicCell>;
 
+/**
+ * Фон исследованной клетки: оттенок и насыщенность — по середине интервала,
+ * светлота — от токенов темы (`--tile-interval-*` в src/styles.css).
+ */
 function intervalColor(lo: number, hi: number) {
   const mid = (lo + hi) / 2;
   const t = Math.min(1, Math.abs(mid) / 10);
-  const lightness = 0.94 - 0.1 * t;
   const chroma = 0.04 + 0.1 * t;
   const hue = mid >= 0 ? 95 + 55 * t : 95 - 70 * t;
-  return `oklch(${lightness.toFixed(3)} ${chroma.toFixed(3)} ${hue.toFixed(1)})`;
+  const lightness = `calc(var(--tile-interval-l) + var(--tile-interval-shift) * ${t.toFixed(3)})`;
+  return `oklch(${lightness} ${chroma.toFixed(3)} ${hue.toFixed(1)})`;
 }
 
 function valueLabel(v: number) {
@@ -30,7 +34,7 @@ function valueLabel(v: number) {
 
 /**
  * Игровое поле. Вся логика выполняется в браузере на чистых функциях.
- * persistKey — ключ localStorage для бесшовного восстановления (мультиплеер).
+ * persistKey — ключ localStorage для бесшовного восстановления (игрок и тренировка).
  * debug — кнопка «Открыть всё» (только одиночная тренировка).
  */
 export function GameBoard({
@@ -126,10 +130,10 @@ export function GameBoard({
 
   const frame =
     phase === "development"
-      ? "border-sky-400 bg-sky-50/40"
+      ? "border-[var(--phase-development)] bg-[var(--phase-development-soft)]"
       : finished
         ? "border-input bg-card"
-        : "border-amber-300 bg-amber-50/40";
+        : "border-[var(--phase-research)] bg-[var(--phase-research-soft)]";
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -188,7 +192,7 @@ export function GameBoard({
                 if (center) {
                   label = "0";
                   className =
-                    "bg-[var(--tile-center)] text-[var(--tile-ink-strong)] outline outline-2 -outline-offset-2 outline-sky-500";
+                    "bg-[var(--tile-center)] text-[var(--tile-ink-strong)] outline outline-2 -outline-offset-2 outline-[var(--select-outline)]";
                 } else if (cell?.kind === "developed") {
                   label = valueLabel(cell.value);
                   className = cell.removed
@@ -233,8 +237,8 @@ export function GameBoard({
                     className={`flex aspect-square items-center justify-center rounded-[4px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md ${fontClass} ${className} ${
                       isSelected
                         ? selectionIsRemoval
-                          ? "outline outline-[3px] -outline-offset-2 outline-black"
-                          : "outline outline-[3px] -outline-offset-2 outline-sky-500"
+                          ? "outline outline-[3px] -outline-offset-2 outline-[var(--remove-outline)]"
+                          : "outline outline-[3px] -outline-offset-2 outline-[var(--select-outline)]"
                         : cell?.kind === "researched" && cell.depth === 2
                           ? "outline outline-1 outline-foreground/25"
                           : ""
@@ -253,13 +257,13 @@ export function GameBoard({
           type="button"
           onClick={onRelease}
           disabled={phase !== "development" || selected === null || busy}
-          className={`h-16 w-full rounded-xl text-lg font-bold text-white transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:text-muted-foreground enabled:shadow-lg ${
+          className={`h-16 w-full rounded-xl text-lg font-bold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:text-muted-foreground enabled:shadow-lg ${
             selectionIsRemoval
-              ? "enabled:bg-neutral-900 enabled:hover:bg-neutral-800"
-              : "enabled:bg-sky-500 enabled:hover:bg-sky-600"
+              ? "enabled:bg-[var(--remove-action)] enabled:text-[var(--remove-action-ink)] enabled:hover:bg-[var(--remove-action-hover)]"
+              : "enabled:bg-[var(--action)] enabled:text-[var(--action-ink)] enabled:hover:bg-[var(--action-hover)]"
           } ${
             phase === "development"
-              ? "disabled:bg-sky-100 disabled:opacity-100"
+              ? "disabled:bg-[var(--action-idle)] disabled:opacity-100"
               : "border border-dashed border-border disabled:bg-muted/40"
           }`}
         >

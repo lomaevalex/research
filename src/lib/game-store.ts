@@ -1,7 +1,6 @@
 /**
- * Хранилище игровых сессий в памяти Node.js-процесса.
- * Сервер — единственный источник истины: настоящие значения поля живут только здесь.
- * Данные пропадают при перезапуске процесса — на этом этапе это допустимо.
+ * Правила партии: состояние партии и ходы как чистые функции над ним.
+ * Партия живёт на устройстве игрока (ADR-0005); сервер её не хранит.
  */
 
 import { CENTER_INDEX, generateBoard, isCenter, type Board } from "./board";
@@ -19,6 +18,7 @@ import {
   type PublicCell,
   type PublicState,
 } from "./game";
+import { createRng, randomSeed } from "./prng";
 
 type Researched = { depth: 1 | 2; interval: Interval };
 
@@ -26,6 +26,8 @@ type Developed = { value: number; removed: boolean };
 
 export type Session = {
   id: string;
+  /** Зерно, из которого получены поле и интервалы; null у партий до v2.4. */
+  seed: number | null;
   board: Board;
   config: GameConfig;
   cycle: number;
@@ -42,20 +44,16 @@ export type Session = {
   intervals: Map<number, CellIntervals>;
 };
 
-const globalKey = "__research_game_sessions__";
-const store: Map<string, Session> = ((globalThis as Record<string, unknown>)[globalKey] ??=
-  new Map()) as Map<string, Session>;
-
 export class MoveError extends Error {}
 
-function newId() {
-  return `p_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
-}
-
-export function createSession(id: string, config?: GameConfig): Session {
-  const board = generateBoard();
+/** Новая партия: одно зерно всегда даёт одно поле и одну раскладку интервалов. */
+export function createSession(id: string, config?: GameConfig, seed: number = randomSeed()): Session {
+  const rng = createRng(seed);
+  const board = generateBoard(rng);
+  const intervals = planIntervals(board, CENTER_INDEX, rng);
   return {
     id,
+    seed,
     board,
     config: { ...(config ?? DEFAULT_CONFIG) },
     cycle: 1,
@@ -69,20 +67,8 @@ export function createSession(id: string, config?: GameConfig): Session {
     // от неё всегда можно начать исследования и релизы.
     developed: new Map([[CENTER_INDEX, { value: 0, removed: false }]]),
     history: [],
-    intervals: planIntervals(board, CENTER_INDEX),
+    intervals,
   };
-}
-
-
-export function getOrCreateSession(playerId?: string | null): Session {
-  if (playerId) {
-    const existing = store.get(playerId);
-    if (existing) return existing;
-  }
-  const id = playerId && /^[\w-]{4,64}$/.test(playerId) ? playerId : newId();
-  const session = createSession(id);
-  store.set(id, session);
-  return session;
 }
 
 function phaseOf(session: Session): Phase {
@@ -132,7 +118,7 @@ export function research(session: Session, index: number): void {
 
 
 /**
- * Разработческий ход. Тип действия определяет сервер по состоянию клетки:
+ * Разработческий ход. Тип действия определяется по состоянию клетки:
  * нет записи → разработка, активная → удаление, удалённая → повторная разработка.
  */
 export function release(session: Session, index: number, expectedMoveSeq: number): void {
@@ -189,12 +175,6 @@ export function release(session: Session, index: number, expectedMoveSeq: number
   advance(session);
 }
 
-export function resetSession(session: Session): Session {
-  const fresh = createSession(session.id);
-  store.set(session.id, fresh);
-  return fresh;
-}
-
 /** Публичное состояние: скрытые значения клеток сюда не попадают. */
 export function toPublicState(session: Session): PublicState {
   const cells: PublicCell[] = [];
@@ -220,11 +200,6 @@ export function toPublicState(session: Session): PublicState {
     centerIndex: 40,
     revealed: phase === "finished" ? [...session.board] : null,
   };
-}
-
-/** Отладка: полное поле по запросу игрока (кнопка «Открыть всё»). */
-export function revealBoard(session: Session): number[] {
-  return [...session.board];
 }
 
 export type IntervalStat = Interval & { count: number };

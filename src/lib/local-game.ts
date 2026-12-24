@@ -13,8 +13,8 @@ type Saved = Omit<Session, "researched" | "developed" | "intervals"> & {
   intervals: [number, unknown][];
 };
 
-export function newLocalSession(config?: GameConfig): Session {
-  return createSession(`local_${Date.now().toString(36)}`, config);
+export function newLocalSession(config?: GameConfig, seed?: number): Session {
+  return createSession(`local_${Date.now().toString(36)}`, config, seed);
 }
 
 export function serializeSession(s: Session): string {
@@ -34,6 +34,7 @@ export function deserializeSession(raw: string | null): Session | null {
     if (!Array.isArray(v.board) || v.board.length !== 81) return null;
     return {
       ...v,
+      seed: typeof v.seed === "number" ? v.seed : null,
       researched: new Map(v.researched as never),
       developed: new Map(v.developed as never),
       intervals: new Map(v.intervals as never),
