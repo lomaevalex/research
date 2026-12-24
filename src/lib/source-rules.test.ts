@@ -74,10 +74,10 @@ describe("тексты и метаданные (B-6, B-7)", () => {
     expect(Object.keys(import.meta.glob("../../public/*"))).not.toContain("../../public/favicon.ico");
   });
 
-  it("RS-UI-002: номер версии 2.5 стоит на всех экранах", () => {
-    expect(count(indexRoute, "Hypothesis Research v2.5")).toBe(3);
+  it("RS-UI-002: номер версии 2.6 стоит на всех экранах", () => {
+    expect(count(indexRoute, "Hypothesis Research v2.6")).toBe(3);
     for (const source of [indexRoute, hostRoute, playRoute, soloRoute]) {
-      expect(source).toContain("Research 2.5");
+      expect(source).toContain("Research 2.6");
       expect(source).not.toMatch(/Research v?2\.3/);
     }
   });
