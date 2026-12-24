@@ -46,7 +46,7 @@ function Solo() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-                Hypothesis Research v2.1
+                Hypothesis Research v2.2
               </p>
               <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 Одиночная тренировка
@@ -63,7 +63,7 @@ function Solo() {
         </header>
 
         <GameBoard key={resetNonce} debug />
-        <footer className="px-2 text-xs text-muted-foreground">Research 2.1</footer>
+        <footer className="px-2 text-xs text-muted-foreground">Research 2.2</footer>
       </div>
     </main>
   );

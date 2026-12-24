@@ -289,7 +289,7 @@ function PlayRoom({ room }: { room: string }) {
             onChange={onChange}
           />
         ) : null}
-        <footer className="px-2 text-xs text-muted-foreground">Research 2.1</footer>
+        <footer className="px-2 text-xs text-muted-foreground">Research 2.2</footer>
       </div>
     </main>
   );
@@ -324,7 +324,7 @@ function Shell({ title, children }: { title: string; children?: React.ReactNode 
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
         {children}
-        <footer className="mt-6 text-xs text-muted-foreground">Research 2.1</footer>
+        <footer className="mt-6 text-xs text-muted-foreground">Research 2.2</footer>
       </div>
     </main>
   );
