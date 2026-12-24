@@ -146,7 +146,8 @@ function nameKey(name: string): string {
 /**
  * Вход в комнату. Игрок определяется только по token (ADR-0008):
  * - token из этой комнаты восстанавливает сессию, имя не важно;
- * - занятое имя без своего token отклоняется: `name_taken` в лобби, `started` после старта;
+ * - после завершения игры вход без своего token отклоняется: `finished` (RS-JOIN-018);
+ * - занятое имя без своего token отклоняется: `name_taken` в лобби, `started` во время игры;
  * - новый участник с уникальным именем принимается в лобби и во время игры (ADR-0009).
  */
 export function joinRoom(
@@ -159,12 +160,12 @@ export function joinRoom(
     const own = room.players.find((player) => player.token === token);
     if (own) return { player: own, reconnected: true };
   }
+  if (room.phase === "finished") throw new RoomError(409, "finished");
   const normalized = normalizeName(String(name ?? ""));
   const key = nameKey(normalized);
   if (room.players.some((player) => nameKey(player.name) === key)) {
     throw new RoomError(409, room.phase === "lobby" ? "name_taken" : "started");
   }
-  if (room.phase === "finished") throw new RoomError(409, "Игра уже завершена");
   const player: RoomPlayer = {
     id: randomToken(8),
     token: randomToken(),

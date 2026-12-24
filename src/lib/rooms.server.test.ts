@@ -77,7 +77,7 @@ describe("вход и идентификация игрока", () => {
     expect(room.players.map((p) => p.name)).toEqual(["Аня", "Анна"]);
   });
 
-  it("RS-JOIN-008: после старта имя зарегистрированного игрока без token — 409 started, его партия не меняется", () => {
+  it("RS-JOIN-008: во время игры имя зарегистрированного игрока без token — 409 started, его партия не меняется", () => {
     const room = createRoom({ gameLength: 15 });
     const { player } = joinRoom(room, "Аня");
     startRoom(room);
@@ -85,8 +85,6 @@ describe("вход и идентификация игрока", () => {
     const playing = errorOf(() => joinRoom(room, "аня"));
     expect(playing.status).toBe(409);
     expect(playing.message).toBe("started");
-    finishRoom(room);
-    expect(errorOf(() => joinRoom(room, "Аня")).message).toBe("started");
     expect(room.players).toHaveLength(1);
     expect(player.total).toBe(7);
     expect(player.cycleScores).toEqual([7]);
@@ -108,7 +106,26 @@ describe("вход и идентификация игрока", () => {
     finishRoom(room);
     const error = errorOf(() => joinRoom(room, "Вася"));
     expect(error.status).toBe(409);
-    expect(error.message).toBe("Игра уже завершена");
+    expect(error.message).toBe("finished");
+    expect(room.players).toHaveLength(1);
+  });
+
+  it("RS-JOIN-018: после завершения имя участника без token — 409 finished, а не started; token не выдаётся, итог не меняется", () => {
+    const room = createRoom({ gameLength: 15 });
+    const { player } = joinRoom(room, "Аня");
+    startRoom(room);
+    reportProgress(room, player, { cycleScores: [7] });
+    finishRoom(room);
+    const version = room.version;
+    for (const name of ["Аня", " аня "]) {
+      const error = errorOf(() => joinRoom(room, name));
+      expect(error.status).toBe(409);
+      expect(error.message).toBe("finished");
+    }
+    expect(errorOf(() => joinRoom(room, "Аня", "чужой-token")).message).toBe("finished");
+    expect(room.players).toHaveLength(1);
+    expect(room.version).toBe(version);
+    expect(player.total).toBe(7);
   });
 
   it("RS-JOIN-011: join со своим token восстанавливает сессию в любой фазе, имя в запросе не важно", () => {

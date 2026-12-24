@@ -29,7 +29,7 @@
 - Game math is pure functions in `src/lib/board.ts`, `game.ts`, `game-store.ts`, `local-game.ts` and `analytics.ts`, with no React and no network; components only render and call them (ADR-0005).
 - `/solo` and `/play` share one rules engine (`src/components/GameBoard.tsx` + `src/lib/game-store.ts`); never fork the rules per mode (ADR-0005).
 - The game runs on the player's device; the server gets only cycle scores, the finished flag and the four aggregate metrics, never board values, intervals or history (ADR-0005, ADR-0011).
-- Game randomness (board, intervals) goes through one random source, a seeded PRNG once v2.4 lands; only network jitter may call `Math.random()` directly (ADR-0015).
+- Game randomness (board, intervals) goes through one random source, the seeded PRNG in `src/lib/prng.ts` (since v2.4); only network jitter may call `Math.random()` directly (ADR-0015).
 - The room store is `src/lib/rooms.server.ts`: an in-memory `Map` on `globalThis.__devRooms`, never cleared as a whole, cleaned by TTL only; no database, no WebSocket, one server instance (ADR-0006).
 - The only API route is `src/routes/api/room.ts`; all client calls go through `src/lib/api.ts`, which owns polling intervals, 429 back-off and the reconnect window (ADR-0007).
 - A player is identified by id and token only; never look up, merge or mark a player by name (ADR-0008).

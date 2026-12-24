@@ -46,8 +46,8 @@ describe("сетевой клиент", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).not.toHaveProperty("token");
   });
 
-  it("RS-LOAD-007: отказы 409 name_taken и started возвращаются кодом без повторов", async () => {
-    for (const code of ["name_taken", "started"]) {
+  it("RS-LOAD-007: отказы 409 name_taken, started и finished возвращаются кодом без повторов", async () => {
+    for (const code of ["name_taken", "started", "finished"]) {
       const fetchMock = vi.fn(async () => reply(409, { error: code }));
       vi.stubGlobal("fetch", fetchMock);
       const res = await api.joinRoom("ABCDE", "Аня");
