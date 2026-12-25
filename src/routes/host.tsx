@@ -334,7 +334,7 @@ function Host() {
                 ← На главную
               </Link>
               <p className="mt-1 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-                Hypothesis Research v2.6 · игра с ведущим
+                Hypothesis Research v2.7 · игра с ведущим
               </p>
               <h1 className="mt-1 text-3xl font-bold text-foreground">Сбор игроков</h1>
             </div>
@@ -398,7 +398,7 @@ function Host() {
           {error && error !== startBlocked ? (
             <p className="mt-4 text-sm font-semibold text-destructive">{error}</p>
           ) : null}
-          <footer className="mt-10 text-xs text-muted-foreground">Research 2.6</footer>
+          <footer className="mt-10 text-xs text-muted-foreground">Research 2.7</footer>
         </div>
       </main>
     );
@@ -410,7 +410,7 @@ function Host() {
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-              Hypothesis Research v2.6 · комната {full.room}
+              Hypothesis Research v2.7 · комната {full.room}
             </p>
             <h1 className="mt-1 text-3xl font-bold text-foreground">
               {full.phase === "finished" ? "Итоги игры" : "Игра идёт"}
@@ -491,7 +491,7 @@ function Host() {
             <TopTable key={block} players={full.players} />
           ) : null,
         )}
-        <footer className="mt-10 text-xs text-muted-foreground">Research 2.6</footer>
+        <footer className="mt-10 text-xs text-muted-foreground">Research 2.7</footer>
       </div>
     </main>
   );
