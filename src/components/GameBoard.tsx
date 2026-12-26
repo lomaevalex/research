@@ -184,6 +184,8 @@ export function GameBoard({
                 const isSelected = selected === i;
 
                 let label = "";
+                // Интервал делится после двоеточия: в узкой клетке он переносится на вторую строку.
+                let intervalParts: [string, string] | null = null;
                 let className = "bg-[var(--tile-closed)] text-[var(--tile-ink-strong)]";
                 // Точные значения — крупные, интервалы — мелкие, чтобы (−10:−1) помещался.
                 let fontClass = "text-[13px] sm:text-base";
@@ -209,6 +211,8 @@ export function GameBoard({
                       : "bg-[var(--tile-negative)] text-[var(--tile-ink-strong)] opacity-70";
                 } else if (cell?.kind === "researched") {
                   label = formatInterval(cell.interval);
+                  const cut = label.indexOf(":") + 1;
+                  intervalParts = [label.slice(0, cut), label.slice(cut)];
                   className = "text-[var(--tile-ink-strong)]";
                   fontClass = "text-[8px] sm:text-[10px]";
                   style = { backgroundColor: intervalColor(cell.interval.lo, cell.interval.hi) };
@@ -234,7 +238,7 @@ export function GameBoard({
                     onClick={() => onCellClick(i)}
                     aria-label={`${cellName(i)}${label ? `: ${label}` : ""}`}
                     style={style}
-                    className={`flex aspect-square items-center justify-center rounded-[4px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md ${fontClass} ${className} ${
+                    className={`flex aspect-square items-center justify-center min-w-0 rounded-[4px] font-semibold leading-none tabular-nums transition-colors duration-200 sm:rounded-md ${fontClass} ${className} ${
                       isSelected
                         ? selectionIsRemoval
                           ? "outline outline-[3px] -outline-offset-2 outline-[var(--remove-outline)]"
@@ -244,7 +248,15 @@ export function GameBoard({
                           : ""
                     }`}
                   >
-                    {label}
+                    {intervalParts ? (
+                      <span className="block w-full min-w-0 text-center">
+                        {intervalParts[0]}
+                        <wbr />
+                        {intervalParts[1]}
+                      </span>
+                    ) : (
+                      label
+                    )}
                   </button>
                 );
               })}

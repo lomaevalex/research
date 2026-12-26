@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import packageJson from "../../package.json?raw";
 import favicon from "../../public/favicon.svg?raw";
 import gameBoard from "../components/GameBoard.tsx?raw";
+import howToPlay from "../components/HowToPlay.tsx?raw";
 import rootRoute from "../routes/__root.tsx?raw";
 import hostRoute from "../routes/host.tsx?raw";
 import indexRoute from "../routes/index.tsx?raw";
@@ -74,10 +75,10 @@ describe("тексты и метаданные (B-6, B-7)", () => {
     expect(Object.keys(import.meta.glob("../../public/*"))).not.toContain("../../public/favicon.ico");
   });
 
-  it("RS-UI-002: номер версии 2.8 стоит на всех экранах", () => {
-    expect(count(indexRoute, "Hypothesis Research v2.8")).toBe(3);
+  it("RS-UI-002: номер версии 2.9 стоит на всех экранах", () => {
+    expect(count(indexRoute, "Hypothesis Research v2.9")).toBe(3);
     for (const source of [indexRoute, hostRoute, playRoute, soloRoute]) {
-      expect(source).toContain("Research 2.8");
+      expect(source).toContain("Research 2.9");
       expect(source).not.toMatch(/Research v?2\.3/);
     }
   });
@@ -132,5 +133,29 @@ describe("палитра (C-9, C-10)", () => {
     for (const name of ["phase-research", "phase-development", "select-outline", "remove-outline", "action"]) {
       expect(gameBoard).toContain(`var(--${name})`);
     }
+  });
+});
+
+describe("дефекты приёмочного прогона 2.8 (D-01, D-02, D-03)", () => {
+  it("RS-UI-009: заголовки набраны Manrope, Space Grotesk не подключается", () => {
+    expect(styles).toContain('--font-display: "Manrope"');
+    expect(styles).not.toContain("Space Grotesk");
+    expect(rootRoute).not.toMatch(/Space\+?\s?Grotesk/);
+    expect(rootRoute).toContain("family=Manrope");
+    expect(rootRoute).toContain("family=JetBrains+Mono");
+  });
+
+  it("RS-UI-016: окно «Как играть» рисуется в document.body, список прокручивается внутри окна", () => {
+    expect(howToPlay).toContain("createPortal(");
+    expect(howToPlay).toContain("document.body");
+    expect(howToPlay).toContain("max-h-[calc(100dvh-2rem)]");
+    expect(howToPlay).toContain("overflow-y-auto");
+    expect(howToPlay).not.toContain("absolute right-3 top-3");
+  });
+
+  it("RS-SCORE-009: интервал в клетке допускает перенос только после двоеточия", () => {
+    expect(gameBoard).toContain('label.indexOf(":") + 1');
+    expect(count(gameBoard, "<wbr />")).toBe(1);
+    expect(gameBoard).not.toContain("whitespace-nowrap");
   });
 });
